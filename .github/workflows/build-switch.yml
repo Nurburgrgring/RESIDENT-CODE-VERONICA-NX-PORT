@@ -15,9 +15,9 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install Switch libraries and tools
+      - name: Install build tools
         run: |
-          dkp-pacman -Syu --noconfirm switch-sdl2 switch-sdl2_image switch-mesa switch-glad switch-pkg-config cmake ninja python
+          apt-get update && apt-get install -y cmake ninja-build python3
 
       - name: Configure and build recvx.nro
         run: |
