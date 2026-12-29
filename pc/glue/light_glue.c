@@ -133,7 +133,6 @@ static void flash_make(void)
         d[0] = -s * 0.669f; d[1] = -0.743f; d[2] = -c * 0.669f;
     }
 
-
     if (flash_aimed) {
         float l;
         for (int i = 0; i < 3; i++) d[i] = flash_dir[i] + (d[i] - flash_dir[i]) * FLASH_EASE;
