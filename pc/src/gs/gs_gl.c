@@ -2135,6 +2135,7 @@ static void flush_batch(void)
             }
         }
         if (g_margin_x && x0 == 0 && x1 >= (int)fbw * 64 - 1) { x0 = -g_margin_x; x1 += g_margin_x; }   /* full width -> widened view */
+                if (y0 == 0 && y1 >= 447 && y1 < 479) y1 = 479;   /* clear full 480 visible lines so menu/file text edge never lingers */
         glEnable(GL_SCISSOR_TEST);
         glScissor((GLint)((x0 + g_margin_x) * g_scale), (GLint)(y0 * g_scale),
                   (GLsizei)((x1 - x0 + 1) * g_scale), (GLsizei)((y1 - y0 + 1) * g_scale));
