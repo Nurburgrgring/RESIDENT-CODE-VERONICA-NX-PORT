@@ -115,13 +115,13 @@ static void flash_make(void)
 {
     const float* m = (const float*)P32(float (*)[16], cam.mtx);   /* world -> view, as bhSetLight's lights (row r, column c: m[4 * r + c]) */
     int brightness, range, beam;
-    float a, s, c, o[3], d[3], k;
+    float a, s, c, o[3], d[3], k, wide_beam;
     flash_made = 1;
     memset(flash, 0, sizeof(flash));
     if (!pc_flashlight_lit()) { flash_aimed = 0; return; }
     pc_flashlight_config(&brightness, &range, &beam);
-       a = plp->ay * (3.14159265f / 32768.0f); s = sinf(a); c = cosf(a);
-    o[0] = plp->px - s * 4.5f; o[1] = plp->py + 15.0f; o[2] = plp->pz - c * 4.5f;
+    a = plp->ay * (3.14159265f / 32768.0f); s = sinf(a); c = cosf(a);
+    o[0] = plp->px - s * 3.0f; o[1] = plp->py + 15.0f; o[2] = plp->pz - c * 3.0f;
     if (plp->mode1 == 1) {   /* aiming: along the aim (as tps_glue.c's muzzle ray) */
         NJS_MATRIX mx;
         NJS_VECTOR v = { 0, 0, -1.0f }, vv;
@@ -145,6 +145,18 @@ static void flash_make(void)
         flash[i] = m[i] * o[0] + m[4 + i] * o[1] + m[8 + i] * o[2] + m[12 + i];
         flash[4 + i] = m[i] * d[0] + m[4 + i] * d[1] + m[8 + i] * d[2];
     }
+    k = 1.0f / sqrtf(flash[4] * flash[4] + flash[5] * flash[5] + flash[6] * flash[6]);
+    flash[4] *= k; flash[5] *= k; flash[6] *= k;
+    flash[3] = 1.0f;
+    flash[7] = (float)range;
+    k = brightness / 100.0f * 1.6f * batt_k;   /* warm white; dimmer on a low battery */
+    flash[8] = 1.0f * k; flash[9] = 0.95f * k; flash[10] = 0.85f * k;
+    flash[11] = (0.35f * range) * (0.35f * range);
+    wide_beam = beam * 1.8f;
+    if (wide_beam > 75.0f) wide_beam = 75.0f;
+    flash[12] = cosf(wide_beam * 0.45f * 3.14159265f / 180.0f); flash[13] = cosf(wide_beam * 3.14159265f / 180.0f);
+    flash[14] = 0.38f; flash[15] = 45.0f;   /* stronger soft spill around Claire and nearby corridor walls */
+}
     k = 1.0f / sqrtf(flash[4] * flash[4] + flash[5] * flash[5] + flash[6] * flash[6]);
     flash[4] *= k; flash[5] *= k; flash[6] *= k;
     flash[3] = 1.0f;
