@@ -157,18 +157,7 @@ static void flash_make(void)
     flash[12] = cosf(wide_beam * 0.45f * 3.14159265f / 180.0f); flash[13] = cosf(wide_beam * 3.14159265f / 180.0f);
     flash[14] = 0.38f; flash[15] = 45.0f;   /* stronger soft spill around Claire and nearby corridor walls */
 }
-
-    k = 1.0f / sqrtf(flash[4] * flash[4] + flash[5] * flash[5] + flash[6] * flash[6]);
-    flash[4] *= k; flash[5] *= k; flash[6] *= k;
-    flash[3] = 1.0f;
-    flash[7] = (float)range;
-    k = brightness / 100.0f * 1.6f * batt_k;   /* warm white; dimmer on a low battery */
-    flash[8] = 1.0f * k; flash[9] = 0.95f * k; flash[10] = 0.85f * k;
-    flash[11] = (0.35f * range) * (0.35f * range);
-    flash[12] = cosf(beam * 0.6f * 3.14159265f / 180.0f); flash[13] = cosf(beam * 3.14159265f / 180.0f);
-    flash[14] = 0.15f; flash[15] = 60.0f;   /* spill: a faint glow all round, out to 6 m, so the light shows when the beam points at the camera */
-}
-
+ 
 static int options(void) { return pc_light_falloff() || pc_light_soft() > 0 || pc_light_main() != 100; }
 
 int pc_light_on(void) { return options() || pc_light_pixel(); }
