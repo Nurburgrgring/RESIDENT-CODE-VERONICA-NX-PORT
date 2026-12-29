@@ -54,7 +54,7 @@ jobs:
           ninja -C SPIRV-Tools/build install
 
           curl --proto '=https' --tlsv1.2 -sSf "${R1}${R2}" | sh -s -- -y --default-toolchain nightly
-          export PATH="/root/.cargo/bin:${PATH}"
+          export PATH="$HOME/.cargo/bin:/root/.cargo/bin:/github/home/.cargo/bin:${PATH}"
           rustup component add rust-src
           cargo install bindgen-cli cbindgen
 
