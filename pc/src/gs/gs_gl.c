@@ -2135,7 +2135,6 @@ static void flush_batch(void)
             }
         }
         if (g_margin_x && x0 == 0 && x1 >= (int)fbw * 64 - 1) { x0 = -g_margin_x; x1 += g_margin_x; }   /* full width -> widened view */
-                if (y0 == 0 && y1 >= 447 && y1 < 479) y1 = 479;   /* clear full 480 visible lines so menu/file text edge never lingers */
         glEnable(GL_SCISSOR_TEST);
         glScissor((GLint)((x0 + g_margin_x) * g_scale), (GLint)(y0 * g_scale),
                   (GLsizei)((x1 - x0 + 1) * g_scale), (GLsizei)((y1 - y0 + 1) * g_scale));
@@ -2980,7 +2979,7 @@ static void smaa_run(int w, int h)
 static void draw_display(GLuint tex, int rt_vw, int rt_vh, GLuint pre, int replay)
 {
     int ww, wh, vx = 0, vy = 0, vw = 0, vh = 0, levels = 0, ao_on = 0, fsr = 0, smaa = 0, pw = 0, ph = 0;
-    float dw = 640.0f, dh = 480.0f, rect[4] = { 0, 0, 1, 1 };
+float dw = 640.0f, dh = 448.0f, rect[4] = { 0, 0, 1, 1 };
     SDL_GetWindowSizeInPixels(g_window, &ww, &wh);
     if (tex) {
         float x0;
