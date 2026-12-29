@@ -120,8 +120,8 @@ static void flash_make(void)
     memset(flash, 0, sizeof(flash));
     if (!pc_flashlight_lit()) { flash_aimed = 0; return; }
     pc_flashlight_config(&brightness, &range, &beam);
-    a = plp->ay * (3.14159265f / 32768.0f); s = sinf(a); c = cosf(a);
-    o[0] = plp->px - s * 4.0f; o[1] = plp->py + 12.0f; o[2] = plp->pz - c * 4.0f;
+        a = plp->ay * (3.14159265f / 32768.0f); s = sinf(a); c = cosf(a);
+    o[0] = plp->px - s * 5.0f; o[1] = plp->py + 15.5f; o[2] = plp->pz - c * 5.0f;
     if (plp->mode1 == 1) {   /* aiming: along the aim (as tps_glue.c's muzzle ray) */
         NJS_MATRIX mx;
         NJS_VECTOR v = { 0, 0, -1.0f }, vv;
@@ -129,9 +129,10 @@ static void flash_make(void)
         njRotateXYZ(&mx, plp->wax, plp->ay, 0);
         njCalcVector(&mx, &v, &vv);
         d[0] = vv.x; d[1] = vv.y; d[2] = vv.z;
-    } else {   /* facing, 20 degrees down: the floor about 3 m ahead, in view of the fixed cameras */
-        d[0] = -s * 0.940f; d[1] = -0.342f; d[2] = -c * 0.940f;
+    } else {   /* facing, 8 degrees down: illuminates corridors and enemies ahead without clipping low obstacles */
+        d[0] = -s * 0.990f; d[1] = -0.139f; d[2] = -c * 0.990f;
     }
+
     if (flash_aimed) {
         float l;
         for (int i = 0; i < 3; i++) d[i] = flash_dir[i] + (d[i] - flash_dir[i]) * FLASH_EASE;
