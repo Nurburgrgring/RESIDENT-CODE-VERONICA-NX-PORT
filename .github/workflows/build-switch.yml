@@ -1,0 +1,35 @@
+name: Build Nintendo Switch NRO
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkita64:latest
+
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Switch libraries and tools
+        run: |
+          dkp-pacman -Syu --noconfirm switch-sdl2 switch-sdl2_image switch-mesa switch-glad switch-pkg-config cmake ninja python
+
+      - name: Configure and build recvx.nro
+        run: |
+          cmake -S . -B build-switch -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DRECVX_64=ON \
+            -DRECVX_PIE=ON
+          ninja -C build-switch recvx_nro
+
+      - name: Upload recvx.nro artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: recvx-switch-nro
+          path: build-switch/pc/recvx.nro
