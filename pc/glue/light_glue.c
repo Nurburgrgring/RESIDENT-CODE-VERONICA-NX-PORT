@@ -157,6 +157,7 @@ static void flash_make(void)
     flash[12] = cosf(wide_beam * 0.45f * 3.14159265f / 180.0f); flash[13] = cosf(wide_beam * 3.14159265f / 180.0f);
     flash[14] = 0.38f; flash[15] = 45.0f;   /* stronger soft spill around Claire and nearby corridor walls */
 }
+
     k = 1.0f / sqrtf(flash[4] * flash[4] + flash[5] * flash[5] + flash[6] * flash[6]);
     flash[4] *= k; flash[5] *= k; flash[6] *= k;
     flash[3] = 1.0f;
