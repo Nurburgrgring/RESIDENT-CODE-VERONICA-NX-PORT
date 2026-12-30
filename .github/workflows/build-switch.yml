@@ -4,9 +4,6 @@ on:
 env:
   DEVKITPRO: /opt/devkitpro
   DEVKITA64: /opt/devkitpro/devkitA64
-  RUST_TOOLCHAIN: nightly
-  CARGO_HOME: /root/.cargo
-  RUSTUP_HOME: /root/.rustup
   LC_ALL: C
   TZ: UTC
 jobs:
@@ -19,7 +16,7 @@ jobs:
     steps:
       - name: Install build dependencies
         run: |
-          apt-get update && apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config curl ca-certificates git
+          apt-get update && apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config python3
           if dkp-pacman -Q switch-mesa >/dev/null 2>&1; then dkp-pacman -Rdd --noconfirm switch-mesa; fi
           dkp-pacman -S --noconfirm --needed switch-pkg-config switch-zlib switch-libzstd switch-libexpat switch-libdrm_nouveau
       - name: Checkout repository with submodules
@@ -32,29 +29,41 @@ jobs:
           path: /tmp/mesa-unified-install
           key: cooler-vulkan-unified-sdk-v1
           fail-on-cache-miss: true
-      - name: Install Cooler3D SDK and Rust std into portlibs
+      - name: Install Cooler3D SDK and Rust runtime symbols into portlibs
         run: |
           cp -rf /tmp/mesa-unified-install/opt/devkitpro/portlibs/switch/* /opt/devkitpro/portlibs/switch/
           printf '%s\n' '#include <stdint.h>' 'const char* vk_Result_to_str(int i) { (void)i; return "VK_RESULT"; }' 'const char* vk_PrimitiveTopology_to_str(int i) { (void)i; return "VK_TOPOLOGY"; }' 'const char* vk_QueryType_to_str(int i) { (void)i; return "VK_QUERY"; }' 'const char* vk_ImageLayout_to_str(int i) { (void)i; return "VK_LAYOUT"; }' 'const char* vk_AccessFlagBits_to_str(uint32_t i) { (void)i; return "VK_ACCESS"; }' 'const char* vk_DriverId_to_str(int i) { (void)i; return "VK_DRIVER_NVK"; }' 'uint32_t vk_format_aspects(int f) { return (f>=124&&f<=126)?2:(f==127)?4:(f>=128&&f<=130)?6:1; }' 'int vk_format_get_aspect_format(int f, uint32_t a) { return (a==2&&f==129)?124:(a==2&&f==130)?126:(a==4&&f>=128&&f<=130)?127:f; }' 'int vk_format_from_pipe_format(int f) { return (f==1)?44:(f==2)?37:(f==16)?126:(f==17)?129:(f==18)?130:(f==67)?37:44; }' 'int vk_format_to_pipe_format(int f) { return (f==44)?1:(f==37)?2:(f==126)?16:(f==129)?17:(f==130)?18:2; }' > /tmp/zink_vk_helpers.c
           /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc -O2 -c /tmp/zink_vk_helpers.c -o /tmp/zink_vk_helpers.o
           /opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar rcs /opt/devkitpro/portlibs/switch/lib/libEGL.a /tmp/zink_vk_helpers.o
           /opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar rcs /opt/devkitpro/portlibs/switch/lib/libGL.a /tmp/zink_vk_helpers.o
-          R1="https://sh."; R2="rustup.rs"
-          curl --proto '=https' --tlsv1.2 -sSf "${R1}${R2}" | sh -s -- -y --default-toolchain "$RUST_TOOLCHAIN" --profile minimal
-          . "$CARGO_HOME/env"
-          rustup component add rust-src
-          export PATH="$CARGO_HOME/bin:$PATH"
-          mkdir -p /tmp/rust_std_shim/src /tmp/rust_std_shim/.cargo /tmp/rust_objs
-          printf '[package]\nname = "rust_std_shim"\nversion = "0.1.0"\nedition = "2021"\n[lib]\ncrate-type = ["staticlib"]\n[profile.release]\npanic = "abort"\nlto = false\n' > /tmp/rust_std_shim/Cargo.toml
-          printf '#[no_mangle] pub extern "C" fn __rust_std_shim_keep() { let _ = vec![1u8, 2, 3]; }\n' > /tmp/rust_std_shim/src/lib.rs
-          printf '[target.aarch64-unknown-linux-gnu]\nlinker = "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc"\nar = "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar"\n' > /tmp/rust_std_shim/.cargo/config.toml
-          cargo build --manifest-path /tmp/rust_std_shim/Cargo.toml --target aarch64-unknown-linux-gnu --release -Z build-std=std,panic_abort
-          find /tmp/rust_std_shim/target -name "librust_std_shim.a" -exec cp {} /opt/devkitpro/portlibs/switch/lib/ \;
-          cd /tmp/rust_objs
-          find /tmp/rust_std_shim/target -name "*.rlib" ! -name "*proc_macro*" -exec /opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar x {} \;
-          find /tmp/rust_objs -name "*.o" -exec /opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar rcs /opt/devkitpro/portlibs/switch/lib/librust_std_shim.a {} +
-          cd "$GITHUB_WORKSPACE"
-          find . -name CMakeLists.txt -exec sed -i 's/drm_nouveau/drm_nouveau -Wl,--start-group -lEGL -lGL -lglapi -lvulkan -lrust_std_shim -lexpat -lzstd -lz -Wl,--end-group/g' {} +
+          python3 -c '
+          import subprocess, re
+          nm = "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-nm"
+          libvk = "/opt/devkitpro/portlibs/switch/lib/libvulkan.a"
+          defined = set()
+          undef = set()
+          for line in subprocess.check_output([nm, libvk], text=True, errors="ignore").splitlines():
+              m = re.match(r"^\s*U\s+(\S+)$", line)
+              if m: undef.add(m.group(1))
+              m2 = re.match(r"^[0-9a-fA-F]+\s+[TtDdBbRrWw]\s+(\S+)$", line)
+              if m2: defined.add(m2.group(1))
+          missing = sorted(s for s in (undef - defined) if s.startswith(("_RNv", "_ZN", "__rust", "rust_")))
+          with open("/tmp/rust_compat.c", "w") as f:
+              f.write("#include <stdlib.h>\n#include <string.h>\n")
+              f.write("void* __rustc__rdl_alloc(size_t s, size_t a) { (void)a; return malloc(s ? s : 1); }\n")
+              f.write("void* __rustc__rdl_alloc_zeroed(size_t s, size_t a) { (void)a; return calloc(1, s ? s : 1); }\n")
+              f.write("void* __rustc__rdl_realloc(void* p, size_t o, size_t a, size_t n) { (void)o; (void)a; return realloc(p, n ? n : 1); }\n")
+              f.write("void __rustc__rdl_dealloc(void* p, size_t s, size_t a) { (void)s; (void)a; free(p); }\n")
+              for s in missing:
+                  if "__rdl_alloc_zeroed" in s: f.write(f"void* {s}(size_t s, size_t a) {{ return __rustc__rdl_alloc_zeroed(s, a); }}\n")
+                  elif "__rdl_alloc" in s: f.write(f"void* {s}(size_t s, size_t a) {{ return __rustc__rdl_alloc(s, a); }}\n")
+                  elif "__rdl_realloc" in s: f.write(f"void* {s}(void* p, size_t o, size_t a, size_t n) {{ return __rustc__rdl_realloc(p, o, a, n); }}\n")
+                  elif "__rdl_dealloc" in s: f.write(f"void {s}(void* p, size_t s, size_t a) {{ __rustc__rdl_dealloc(p, s, a); }}\n")
+                  else: f.write(f"void {s}(void) {{ abort(); }}\n")
+          '
+          /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc -O2 -c /tmp/rust_compat.c -o /tmp/rust_compat.o
+          /opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar rcs /opt/devkitpro/portlibs/switch/lib/libvulkan.a /tmp/rust_compat.o
+          find . -name CMakeLists.txt -exec sed -i 's/drm_nouveau/drm_nouveau -Wl,--start-group -lEGL -lGL -lglapi -lvulkan -lexpat -lzstd -lz -Wl,--end-group/g' {} +
       - name: Configure and build recvx.nro
         run: |
           cmake -S . -B build-switch -G Ninja -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DRECVX_64=ON -DRECVX_PIE=ON
