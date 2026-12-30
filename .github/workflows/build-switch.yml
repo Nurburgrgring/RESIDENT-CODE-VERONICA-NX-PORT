@@ -55,9 +55,9 @@ jobs:
             switch-libexpat \
             switch-libdrm_nouveau
 
-      - name: Cache Cooler3D Mesa 26.2.4 + NVK + Zink SDK
+      - name: Restore Cooler3D Mesa 26.2.4 + NVK + Zink SDK
         id: cache-cooler-sdk
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: /tmp/mesa-unified-install
           key: cooler-vulkan-unified-sdk-v1
@@ -190,6 +190,13 @@ jobs:
             sed -i 's|^prefix=.*|prefix=${pcfiledir}/../..|' "$pc"
           done
 
+      - name: Save Cooler3D SDK to cache immediately
+        if: steps.cache-cooler-sdk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/mesa-unified-install
+          key: cooler-vulkan-unified-sdk-v1
+
       - name: Install Cooler3D SDK into devkitPro portlibs
         run: |
           cp -rf /tmp/mesa-unified-install/opt/devkitpro/portlibs/switch/* /opt/devkitpro/portlibs/switch/
@@ -199,7 +206,7 @@ jobs:
           cmake -S . -B build-switch -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-            -DCMAKE_EXE_LINKER_FLAGS="-L/opt/devkitpro/portlibs/switch/lib -Wl,--start-group -lEGL -lGL -lvulkan -lexpat -lzstd -lz -lm -Wl,--end-group" \
+            -DCMAKE_EXE_LINKER_FLAGS="-L/opt/devkitpro/libnx/lib -L/opt/devkitpro/portlibs/switch/lib -Wl,--start-group -lEGL -lGL -lvulkan -lexpat -lzstd -lz -lm -Wl,--end-group" \
             -DRECVX_64=ON \
             -DRECVX_PIE=ON
           ninja -C build-switch recvx_nro
