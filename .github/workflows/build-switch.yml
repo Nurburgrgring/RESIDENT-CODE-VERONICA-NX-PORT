@@ -6,7 +6,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
     container:
       image: devkitpro/devkita64:latest
 
@@ -16,115 +15,9 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install prebuilt tools (apt + meson)
+      - name: Install build tools
         run: |
-          apt-get update && apt-get install -y \
-            cmake ninja-build python3 python3-pip python3-setuptools python3-wheel \
-            pkg-config flex bison curl clang lld git \
-            llvm-15-dev libllvmspirvlib-15-dev libclc-15-dev libclang-15-dev libclang-cpp15-dev \
-            libexpat1-dev mesa-opencl-icd
-          pip3 install --break-system-packages meson mako
-          if [ ! -d /usr/lib/llvm-15/lib/clang/15/include ] && [ -d /usr/lib/llvm-15/lib/clang/15.0.6/include ]; then
-            ln -sf /usr/lib/llvm-15/lib/clang/15.0.6/include /usr/lib/llvm-15/lib/clang/15/include
-          fi
-
-      - name: Restore cached Cooler3D Vulkan + Zink SDK
-        id: cache-cooler-vk
-        uses: actions/cache@v4
-        with:
-          path: /tmp/cooler-sdk
-          key: cooler-vulkan-zink-sdk-v15
-
-      - name: Build Cooler3D Vulkan + Zink SDK (if not cached)
-        if: steps.cache-cooler-vk.outputs.cache-hit != 'true'
-        timeout-minutes: 45
-        run: |
-          cd /tmp
-          H1="https://git"
-          H2="hub.com"
-          S1="https://git."
-          S2="swpulse.ru"
-          R1="https://sh."
-          R2="rustup.rs"
-          P1="/KhronosGroup/SPIRV-Tools.git"
-          P2="/KhronosGroup/SPIRV-Headers.git"
-          P3="/Cooler3D/cooler-vulkan.git"
-
-          git clone --depth 1 --branch vulkan-sdk-1.3.290.0 "${H1}${H2}${P1}"
-          git clone --depth 1 --branch vulkan-sdk-1.3.290.0 "${H1}${H2}${P2}" SPIRV-Tools/external/spirv-headers
-          cmake -S SPIRV-Tools -B SPIRV-Tools/build -G Ninja \
-            -DCMAKE_INSTALL_PREFIX=/usr/local \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DSPIRV_SKIP_TESTS=ON \
-            -DSPIRV_SKIP_EXECUTABLES=ON
-          ninja -j$(nproc) -C SPIRV-Tools/build install
-          rm -rf /tmp/SPIRV-Tools
-
-          curl --proto '=https' --tlsv1.2 -sSf "${R1}${R2}" | sh -s -- -y --profile minimal --default-toolchain nightly
-          export PATH="$HOME/.cargo/bin:/root/.cargo/bin:/github/home/.cargo/bin:${PATH}"
-          rustup component add rust-src
-          cargo install --locked bindgen-cli
-
-          git clone --depth 1 "${S1}${S2}${P3}"
-          cd cooler-vulkan
-          mkdir -p /usr/local/libexec
-          cp bindgen-switch-wrapper.sh /usr/local/libexec/bindgen
-          cp rustc-switch-wrapper.sh /usr/local/libexec/rustc
-          cp bindgen-atomic-shim.h /usr/local/libexec/bindgen-atomic-shim.h
-          chmod +x /usr/local/libexec/bindgen /usr/local/libexec/rustc
-
-          cp src/gallium/winsys/nouveau/drm/nouveau.h /opt/devkitpro/portlibs/switch/include/
-          cp src/nouveau/headers/nv_device_info.h /opt/devkitpro/portlibs/switch/include/
-
-          if [ ! -f /opt/devkitpro/portlibs/switch/lib/libdl.a ]; then
-            echo "void __mesa_switch_stub_lib(void) {}" > /tmp/stub_posix.c
-            /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc -c /tmp/stub_posix.c -o /tmp/stub_posix.o
-            for L in dl rt util; do
-              /opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar rcs /opt/devkitpro/portlibs/switch/lib/lib${L}.a /tmp/stub_posix.o
-            done
-          fi
-
-          gcc -O2 src/compiler/spirv/vtn_bindgen2.c -Iinclude -Isrc -Isrc/compiler/spirv -o /usr/local/bin/vtn_bindgen2
-
-          export PKG_CONFIG_PATH="/usr/local/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
-          export PATH="/usr/local/libexec:/usr/local/bin:${PATH}"
-          meson setup builddir-unified \
-            --cross-file switch_cross_file.txt \
-            --default-library=static \
-            --prefix=/opt/devkitpro/portlibs/switch \
-            --libdir=lib \
-            --buildtype=release \
-            -Doptimization=2 \
-            -Db_lto=false \
-            -Db_ndebug=true \
-            -Dvulkan-drivers=nouveau \
-            -Dgallium-drivers=nouveau,zink \
-            -Dgallium-rusticl=false \
-            -Dplatforms=switch \
-            -Degl-native-platform=switch \
-            -Dglx=disabled \
-            -Degl=enabled \
-            -Dopengl=true \
-            -Dgles1=enabled \
-            -Dgles2=enabled \
-            -Dvideo-codecs= \
-            -Dshader-cache=enabled \
-            -Dxmlconfig=auto \
-            -Dexpat=auto \
-            -Dtools=[] \
-            -Dllvm=disabled \
-            -Dshared-glapi=disabled \
-            -Dshared-llvm=disabled \
-            -Dmesa-clc=auto \
-            -Dprecomp-compiler=system \
-            -Dcpp_rtti=false \
-            -Dbuild-tests=false
-          ninja -j$(nproc) -C builddir-unified
-          meson install -C builddir-unified --destdir /tmp/cooler-sdk
-
-      - name: Install Cooler3D SDK into devkitPro portlibs
-        run: |
-          cp -rf /tmp/cooler-sdk/opt/devkitpro/portlibs/switch/* /opt/devkitpro/portlibs/switch/
+          apt-get update && apt-get install -y cmake ninja-build python3
 
       - name: Configure and build recvx.nro
         run: |
@@ -138,5 +31,5 @@ jobs:
       - name: Upload recvx.nro artifact
         uses: actions/upload-artifact@v4
         with:
-          name: recvx-switch-nro-cooler-vulkan
+          name: recvx-switch-nro-enhanced-1.0
           path: build-switch/pc/recvx.nro
