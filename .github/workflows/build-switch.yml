@@ -33,7 +33,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/cooler-sdk
-          key: cooler-vulkan-zink-sdk-v9
+          key: cooler-vulkan-zink-sdk-v10
 
       - name: Build Cooler3D Vulkan + Zink SDK (if not cached)
         if: steps.cache-cooler-vk.outputs.cache-hit != 'true'
@@ -100,8 +100,9 @@ jobs:
             -Dgles2=disabled \
             -Dtools=[] \
             -Dllvm=disabled \
+            -Dmesa-clc=disabled \
             -Dprecomp-compiler=enabled \
-            -Dinstall-mesa-clc=true
+            -Dinstall-mesa-clc=false
           ninja -j$(nproc) -C builddir-native src/compiler/spirv/vtn_bindgen2
 
           export PATH="/usr/local/libexec:/tmp/cooler-vulkan/builddir-native/src/compiler/spirv:${PATH}"
