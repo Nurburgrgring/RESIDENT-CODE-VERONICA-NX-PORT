@@ -33,12 +33,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/cooler-sdk
-          key: cooler-vulkan-zink-sdk-v5
+          key: cooler-vulkan-zink-sdk-v6
 
       - name: Build Cooler3D Vulkan + Zink SDK (if not cached)
         if: steps.cache-cooler-vk.outputs.cache-hit != 'true'
         timeout-minutes: 50
         run: |
+          ulimit -n 65536 || true
           cd /tmp
           H1="https://git"
           H2="hub.com"
@@ -87,8 +88,8 @@ jobs:
           meson setup builddir-native \
             --buildtype=release \
             -Db_ndebug=true \
-            -Dc_link_args="-fuse-ld=lld -Wl,--no-keep-memory" \
-            -Dcpp_link_args="-fuse-ld=lld -Wl,--no-keep-memory" \
+            -Dc_link_args="-fuse-ld=lld" \
+            -Dcpp_link_args="-fuse-ld=lld" \
             -Dvulkan-drivers= \
             -Dgallium-drivers= \
             -Dshader-cache=true \
@@ -100,10 +101,11 @@ jobs:
             -Dgles2=disabled \
             -Dtools=[] \
             -Dllvm=enabled \
+            -Dshared-llvm=enabled \
             -Dmesa-clc=enabled \
             -Dprecomp-compiler=enabled \
             -Dinstall-mesa-clc=true
-          ninja -j2 -C builddir-native src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2
+          ninja -j$(nproc) -C builddir-native src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2
 
           export PATH="/usr/local/libexec:/tmp/cooler-vulkan/builddir-native/src/compiler/clc:/tmp/cooler-vulkan/builddir-native/src/compiler/spirv:${PATH}"
           meson setup builddir-unified \
