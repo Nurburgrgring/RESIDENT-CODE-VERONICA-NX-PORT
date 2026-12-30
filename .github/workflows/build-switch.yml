@@ -60,11 +60,11 @@ jobs:
           /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc -O2 -ffunction-sections -fdata-sections -c /tmp/rust_compat.c -o /tmp/rust_compat.o
           /opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar rcs /opt/devkitpro/portlibs/switch/lib/libvulkan.a /tmp/rust_compat.o
           find . -name CMakeLists.txt -exec sed -i 's/drm_nouveau/drm_nouveau -Wl,--gc-sections -Wl,--start-group -lEGL -lGL -lglapi -lvulkan -lexpat -lzstd -lz -Wl,--end-group/g' {} +
+          grep -rl "more than the" pc/ | xargs sed -i 's/256/512/g'
       - name: Configure and build recvx.nro
         run: |
           cmake -S . -B build-switch -G Ninja -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" -DCMAKE_BUILD_TYPE=Release -DRECVX_64=ON -DRECVX_PIE=ON
           ninja -C build-switch recvx_nro
-          /opt/devkitpro/devkitA64/bin/aarch64-none-elf-size build-switch/pc/recvx.elf
       - name: Upload recvx.nro artifact
         uses: actions/upload-artifact@v4
         with:
