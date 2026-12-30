@@ -200,34 +200,20 @@ jobs:
       - name: Install Cooler3D SDK into devkitPro portlibs
         run: |
           cp -rf /tmp/mesa-unified-install/opt/devkitpro/portlibs/switch/* /opt/devkitpro/portlibs/switch/
-          cat > /tmp/zink_vk_helpers.c << 'EOF'
-          #include <stdint.h>
-          const char* vk_Result_to_str(int input) { (void)input; return "VK_RESULT"; }
-          const char* vk_PrimitiveTopology_to_str(int input) { (void)input; return "VK_PRIMITIVE_TOPOLOGY"; }
-          const char* vk_QueryType_to_str(int input) { (void)input; return "VK_QUERY_TYPE"; }
-          uint32_t vk_format_aspects(int format) {
-            switch (format) {
-              case 124: case 125: case 126: return 0x2; /* DEPTH */
-              case 127: return 0x4; /* STENCIL */
-              case 128: case 129: case 130: return 0x6; /* DEPTH | STENCIL */
-              default: return 0x1; /* COLOR */
-            }
-          }
-          int vk_format_get_aspect_format(int format, uint32_t aspect) {
-            if (aspect == 0x2) {
-              if (format == 129) return 124;
-              if (format == 130) return 126;
-            } else if (aspect == 0x4) {
-              if (format == 128 || format == 129 || format == 130) return 127;
-            }
-            return format;
-          }
-          EOF
+          printf '%s\n' \
+            '#include <stdint.h>' \
+            'const char* vk_Result_to_str(int i) { (void)i; return "VK_RESULT"; }' \
+            'const char* vk_PrimitiveTopology_to_str(int i) { (void)i; return "VK_TOPOLOGY"; }' \
+            'const char* vk_QueryType_to_str(int i) { (void)i; return "VK_QUERY"; }' \
+            'const char* vk_ImageLayout_to_str(int i) { (void)i; return "VK_LAYOUT"; }' \
+            'const char* vk_AccessFlagBits_to_str(uint32_t i) { (void)i; return "VK_ACCESS"; }' \
+            'uint32_t vk_format_aspects(int f) { return (f>=124&&f<=126)?2:(f==127)?4:(f>=128&&f<=130)?6:1; }' \
+            'int vk_format_get_aspect_format(int f, uint32_t a) { return (a==2&&f==129)?124:(a==2&&f==130)?126:(a==4&&f>=128&&f<=130)?127:f; }' \
+            > /tmp/zink_vk_helpers.c
           /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc -O2 -c /tmp/zink_vk_helpers.c -o /tmp/zink_vk_helpers.o
           /opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar rcs /opt/devkitpro/portlibs/switch/lib/libEGL.a /tmp/zink_vk_helpers.o
-          for pc in /opt/devkitpro/portlibs/switch/lib/pkgconfig/egl.pc /opt/devkitpro/portlibs/switch/lib/pkgconfig/gl.pc; do
-            sed -i 's|^Libs:\(.*\)|Libs:\1 -Wl,--start-group -lEGL -lGL -lvulkan -lexpat -lzstd -lz -lm -Wl,--end-group|' "$pc"
-          done
+          /opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar rcs /opt/devkitpro/portlibs/switch/lib/libGL.a /tmp/zink_vk_helpers.o
+          echo 'target_link_libraries(recvx PRIVATE -Wl,--start-group /opt/devkitpro/portlibs/switch/lib/libEGL.a /opt/devkitpro/portlibs/switch/lib/libGL.a /opt/devkitpro/portlibs/switch/lib/libvulkan.a /opt/devkitpro/portlibs/switch/lib/libexpat.a /opt/devkitpro/portlibs/switch/lib/libzstd.a /opt/devkitpro/portlibs/switch/lib/libz.a -lm -Wl,--end-group)' >> pc/CMakeLists.txt
 
       - name: Configure and build recvx.nro
         run: |
