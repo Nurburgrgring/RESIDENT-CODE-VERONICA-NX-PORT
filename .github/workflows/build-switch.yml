@@ -105,10 +105,10 @@ jobs:
           export PATH="$CARGO_HOME/bin:$PATH"
           mkdir -p /tmp/rust_std_shim/src /tmp/rust_std_shim/.cargo
           printf '[package]\nname = "rust_std_shim"\nversion = "0.1.0"\nedition = "2021"\n[lib]\ncrate-type = ["staticlib"]\n[profile.release]\npanic = "abort"\nlto = false\n' > /tmp/rust_std_shim/Cargo.toml
-          printf '#![allow(internal_features)]\n#![feature(lang_items)]\n#[no_mangle] pub extern "C" fn __rust_std_shim_keep() { let _ = vec![1u8, 2, 3]; }\n' > /tmp/rust_std_shim/src/lib.rs
-          printf '[build]\ntarget = "aarch64-unknown-linux-gnu"\n[target.aarch64-unknown-linux-gnu]\nlinker = "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc"\nar = "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar"\n' > /tmp/rust_std_shim/.cargo/config.toml
-          cargo build --manifest-path /tmp/rust_std_shim/Cargo.toml --release -Z build-std=std,panic_abort
-          cp /tmp/rust_std_shim/target/aarch64-unknown-linux-gnu/release/librust_std_shim.a /opt/devkitpro/portlibs/switch/lib/
+          printf '#[no_mangle] pub extern "C" fn __rust_std_shim_keep() { let _ = vec![1u8, 2, 3]; }\n' > /tmp/rust_std_shim/src/lib.rs
+          printf '[target.aarch64-unknown-linux-gnu]\nlinker = "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc"\nar = "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar"\n' > /tmp/rust_std_shim/.cargo/config.toml
+          cargo build --manifest-path /tmp/rust_std_shim/Cargo.toml --target aarch64-unknown-linux-gnu --release -Z build-std=std,panic_abort
+          find /tmp/rust_std_shim/target -name "librust_std_shim.a" -exec cp {} /opt/devkitpro/portlibs/switch/lib/ \;
           find . -name CMakeLists.txt -exec sed -i 's/drm_nouveau/drm_nouveau -Wl,--start-group -lEGL -lGL -lglapi -lvulkan -lrust_std_shim -lexpat -lzstd -lz -Wl,--end-group/g' {} +
       - name: Configure and build recvx.nro
         run: |
@@ -118,3 +118,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: recvx-switch-nro-cooler-vulkan
+          path: build-switch/pc/recvx.nro
