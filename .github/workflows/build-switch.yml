@@ -169,6 +169,7 @@ jobs:
             -Dgles2=enabled \
             -Dvideo-codecs= \
             -Dshader-cache=enabled \
+            -Dswitch-shader-cache-key="$(git rev-parse HEAD)" \
             -Dxmlconfig=enabled \
             -Dexpat=enabled \
             -Dtools=[] \
