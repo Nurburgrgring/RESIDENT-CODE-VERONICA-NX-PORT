@@ -206,7 +206,8 @@ jobs:
           cmake -S . -B build-switch -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-            -DCMAKE_EXE_LINKER_FLAGS="-L/opt/devkitpro/libnx/lib -L/opt/devkitpro/portlibs/switch/lib -Wl,--start-group -lEGL -lGL -lvulkan -lexpat -lzstd -lz -lm -Wl,--end-group" \
+            -DCMAKE_C_STANDARD_LIBRARIES="-L/opt/devkitpro/libnx/lib -L/opt/devkitpro/portlibs/switch/lib -Wl,--start-group -lEGL -lGL -lvulkan -lexpat -lzstd -lz -lm -Wl,--end-group" \
+            -DCMAKE_CXX_STANDARD_LIBRARIES="-L/opt/devkitpro/libnx/lib -L/opt/devkitpro/portlibs/switch/lib -Wl,--start-group -lEGL -lGL -lvulkan -lexpat -lzstd -lz -lm -Wl,--end-group" \
             -DRECVX_64=ON \
             -DRECVX_PIE=ON
           ninja -C build-switch recvx_nro
