@@ -60,7 +60,7 @@ jobs:
           /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc -O2 -ffunction-sections -fdata-sections -c /tmp/rust_compat.c -o /tmp/rust_compat.o
           /opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar rcs /opt/devkitpro/portlibs/switch/lib/libvulkan.a /tmp/rust_compat.o
           find . -name CMakeLists.txt -exec sed -i 's/drm_nouveau/drm_nouveau -Wl,--gc-sections -Wl,--start-group -lEGL -lGL -lglapi -lvulkan -lexpat -lzstd -lz -Wl,--end-group/g' {} +
-          grep -rl "more than the" pc/ | xargs sed -i 's/256/512/g'
+          sed -i 's/PS2_IMAGE_SPAN[[:space:]]*0x10000000/PS2_IMAGE_SPAN 0x20000000/g; s/PS2_IMAGE_SPAN[[:space:]]*(256/PS2_IMAGE_SPAN (512/g' pc/include/pc_ptr.h
       - name: Configure and build recvx.nro
         run: |
           cmake -S . -B build-switch -G Ninja -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" -DCMAKE_BUILD_TYPE=Release -DRECVX_64=ON -DRECVX_PIE=ON
