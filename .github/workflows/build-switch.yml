@@ -200,6 +200,31 @@ jobs:
       - name: Install Cooler3D SDK into devkitPro portlibs
         run: |
           cp -rf /tmp/mesa-unified-install/opt/devkitpro/portlibs/switch/* /opt/devkitpro/portlibs/switch/
+          cat > /tmp/zink_vk_helpers.c << 'EOF'
+          #include <stdint.h>
+          const char* vk_Result_to_str(int input) { (void)input; return "VK_RESULT"; }
+          const char* vk_PrimitiveTopology_to_str(int input) { (void)input; return "VK_PRIMITIVE_TOPOLOGY"; }
+          const char* vk_QueryType_to_str(int input) { (void)input; return "VK_QUERY_TYPE"; }
+          uint32_t vk_format_aspects(int format) {
+            switch (format) {
+              case 124: case 125: case 126: return 0x2; /* DEPTH */
+              case 127: return 0x4; /* STENCIL */
+              case 128: case 129: case 130: return 0x6; /* DEPTH | STENCIL */
+              default: return 0x1; /* COLOR */
+            }
+          }
+          int vk_format_get_aspect_format(int format, uint32_t aspect) {
+            if (aspect == 0x2) {
+              if (format == 129) return 124;
+              if (format == 130) return 126;
+            } else if (aspect == 0x4) {
+              if (format == 128 || format == 129 || format == 130) return 127;
+            }
+            return format;
+          }
+          EOF
+          /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc -O2 -c /tmp/zink_vk_helpers.c -o /tmp/zink_vk_helpers.o
+          /opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar rcs /opt/devkitpro/portlibs/switch/lib/libEGL.a /tmp/zink_vk_helpers.o
           for pc in /opt/devkitpro/portlibs/switch/lib/pkgconfig/egl.pc /opt/devkitpro/portlibs/switch/lib/pkgconfig/gl.pc; do
             sed -i 's|^Libs:\(.*\)|Libs:\1 -Wl,--start-group -lEGL -lGL -lvulkan -lexpat -lzstd -lz -lm -Wl,--end-group|' "$pc"
           done
