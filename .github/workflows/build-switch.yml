@@ -20,8 +20,8 @@ jobs:
         run: |
           apt-get update && apt-get install -y \
             cmake ninja-build python3 python3-pip python3-setuptools python3-wheel \
-            pkg-config flex bison curl libclang-dev clang lld git \
-            llvm-15-dev libllvmspirvlib-15-dev libclc-15-dev libclang-15-dev \
+            pkg-config flex bison curl clang lld git \
+            llvm-15-dev libllvmspirvlib-15-dev libclc-15-dev libclang-15-dev libclang-cpp15-dev \
             libexpat1-dev bindgen
           pip3 install --break-system-packages meson mako
           if [ ! -d /usr/lib/llvm-15/lib/clang/15/include ] && [ -d /usr/lib/llvm-15/lib/clang/15.0.6/include ]; then
@@ -33,13 +33,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/cooler-sdk
-          key: cooler-vulkan-zink-sdk-v6
+          key: cooler-vulkan-zink-sdk-v7
 
       - name: Build Cooler3D Vulkan + Zink SDK (if not cached)
         if: steps.cache-cooler-vk.outputs.cache-hit != 'true'
         timeout-minutes: 50
         run: |
-          ulimit -n 65536 || true
           cd /tmp
           H1="https://git"
           H2="hub.com"
