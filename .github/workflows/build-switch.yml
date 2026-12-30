@@ -93,6 +93,8 @@ jobs:
           git clone --depth 1 "${S1}${S2}/Cooler3D/cooler-vulkan.git" /tmp/cooler-vulkan
           cd /tmp/cooler-vulkan
 
+          sed -i 's/slots_dequeued/slots_requested/g' src/vulkan/wsi/wsi_common_switch.c
+
           mkdir -p /usr/local/libexec
           install -m 755 bindgen-switch-wrapper.sh /usr/local/libexec/bindgen
           install -m 755 rustc-switch-wrapper.sh /usr/local/libexec/rustc
