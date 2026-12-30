@@ -33,7 +33,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/cooler-sdk
-          key: cooler-vulkan-zink-sdk-v12
+          key: cooler-vulkan-zink-sdk-v13
 
       - name: Build Cooler3D Vulkan + Zink SDK (if not cached)
         if: steps.cache-cooler-vk.outputs.cache-hit != 'true'
@@ -89,7 +89,7 @@ jobs:
             -Db_ndebug=true \
             -Dc_link_args="-fuse-ld=lld" \
             -Dcpp_link_args="-fuse-ld=lld" \
-            -Dvulkan-drivers= \
+            -Dvulkan-drivers=nouveau \
             -Dgallium-drivers= \
             -Dshader-cache=true \
             -Dplatforms= \
