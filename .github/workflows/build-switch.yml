@@ -33,7 +33,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/cooler-sdk
-          key: cooler-vulkan-zink-sdk-v14
+          key: cooler-vulkan-zink-sdk-v15
 
       - name: Build Cooler3D Vulkan + Zink SDK (if not cached)
         if: steps.cache-cooler-vk.outputs.cache-hit != 'true'
@@ -84,29 +84,10 @@ jobs:
             done
           fi
 
-          export PKG_CONFIG_PATH="/usr/local/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
-          meson setup builddir-native \
-            --buildtype=release \
-            -Db_ndebug=true \
-            -Dc_link_args="-fuse-ld=lld" \
-            -Dcpp_link_args="-fuse-ld=lld" \
-            -Dvulkan-drivers=nouveau \
-            -Dgallium-drivers= \
-            -Dshader-cache=true \
-            -Dplatforms= \
-            -Dglx=disabled \
-            -Degl=disabled \
-            -Dopengl=false \
-            -Dgles1=disabled \
-            -Dgles2=disabled \
-            -Dtools=[] \
-            -Dllvm=disabled \
-            -Dmesa-clc=auto \
-            -Dprecomp-compiler=auto \
-            -Dinstall-mesa-clc=false
-          ninja -j$(nproc) -C builddir-native src/compiler/spirv/vtn_bindgen2
+          gcc -O2 src/compiler/spirv/vtn_bindgen2.c -Iinclude -Isrc -Isrc/compiler/spirv -o /usr/local/bin/vtn_bindgen2
 
-          export PATH="/usr/local/libexec:/tmp/cooler-vulkan/builddir-native/src/compiler/spirv:${PATH}"
+          export PKG_CONFIG_PATH="/usr/local/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          export PATH="/usr/local/libexec:/usr/local/bin:${PATH}"
           meson setup builddir-unified \
             --cross-file switch_cross_file.txt \
             --default-library=static \
