@@ -207,13 +207,18 @@ jobs:
             'const char* vk_QueryType_to_str(int i) { (void)i; return "VK_QUERY"; }' \
             'const char* vk_ImageLayout_to_str(int i) { (void)i; return "VK_LAYOUT"; }' \
             'const char* vk_AccessFlagBits_to_str(uint32_t i) { (void)i; return "VK_ACCESS"; }' \
+            'const char* vk_DriverId_to_str(int i) { (void)i; return "VK_DRIVER_NVK"; }' \
             'uint32_t vk_format_aspects(int f) { return (f>=124&&f<=126)?2:(f==127)?4:(f>=128&&f<=130)?6:1; }' \
             'int vk_format_get_aspect_format(int f, uint32_t a) { return (a==2&&f==129)?124:(a==2&&f==130)?126:(a==4&&f>=128&&f<=130)?127:f; }' \
+            'int vk_format_from_pipe_format(int f) { return (f==1)?44:(f==2)?37:(f==16)?126:(f==17)?129:(f==18)?130:(f==67)?37:44; }' \
+            'int vk_format_to_pipe_format(int f) { return (f==44)?1:(f==37)?2:(f==126)?16:(f==129)?17:(f==130)?18:2; }' \
             > /tmp/zink_vk_helpers.c
           /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc -O2 -c /tmp/zink_vk_helpers.c -o /tmp/zink_vk_helpers.o
           /opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar rcs /opt/devkitpro/portlibs/switch/lib/libEGL.a /tmp/zink_vk_helpers.o
           /opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar rcs /opt/devkitpro/portlibs/switch/lib/libGL.a /tmp/zink_vk_helpers.o
-          echo 'target_link_libraries(recvx PRIVATE -Wl,--start-group /opt/devkitpro/portlibs/switch/lib/libEGL.a /opt/devkitpro/portlibs/switch/lib/libGL.a /opt/devkitpro/portlibs/switch/lib/libvulkan.a /opt/devkitpro/portlibs/switch/lib/libexpat.a /opt/devkitpro/portlibs/switch/lib/libzstd.a /opt/devkitpro/portlibs/switch/lib/libz.a -lm -Wl,--end-group)' >> pc/CMakeLists.txt
+          for pc in /opt/devkitpro/portlibs/switch/lib/pkgconfig/egl.pc /opt/devkitpro/portlibs/switch/lib/pkgconfig/gl.pc /opt/devkitpro/portlibs/switch/lib/pkgconfig/glapi.pc; do
+            sed -i 's|^Libs:.*|Libs: -L${libdir} -Wl,--start-group -lEGL -lGL -lglapi -lvulkan -lexpat -lzstd -lz -lm -Wl,--end-group|' "$pc"
+          done
 
       - name: Configure and build recvx.nro
         run: |
