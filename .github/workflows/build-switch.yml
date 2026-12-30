@@ -32,10 +32,6 @@ jobs:
       - name: Install Cooler3D SDK and Rust runtime symbols into portlibs
         run: |
           cp -rf /tmp/mesa-unified-install/opt/devkitpro/portlibs/switch/* /opt/devkitpro/portlibs/switch/
-          printf '%s\n' '#include <stdint.h>' 'const char* vk_Result_to_str(int i) { (void)i; return "VK_RESULT"; }' 'const char* vk_PrimitiveTopology_to_str(int i) { (void)i; return "VK_TOPOLOGY"; }' 'const char* vk_QueryType_to_str(int i) { (void)i; return "VK_QUERY"; }' 'const char* vk_ImageLayout_to_str(int i) { (void)i; return "VK_LAYOUT"; }' 'const char* vk_AccessFlagBits_to_str(uint32_t i) { (void)i; return "VK_ACCESS"; }' 'const char* vk_DriverId_to_str(int i) { (void)i; return "VK_DRIVER_NVK"; }' 'uint32_t vk_format_aspects(int f) { return (f>=124&&f<=126)?2:(f==127)?4:(f>=128&&f<=130)?6:1; }' 'int vk_format_get_aspect_format(int f, uint32_t a) { return (a==2&&f==129)?124:(a==2&&f==130)?126:(a==4&&f>=128&&f<=130)?127:f; }' 'int vk_format_from_pipe_format(int f) { return (f==1)?44:(f==2)?37:(f==16)?126:(f==17)?129:(f==18)?130:(f==67)?37:44; }' 'int vk_format_to_pipe_format(int f) { return (f==44)?1:(f==37)?2:(f==126)?16:(f==129)?17:(f==130)?18:2; }' > /tmp/zink_vk_helpers.c
-          /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc -O2 -c /tmp/zink_vk_helpers.c -o /tmp/zink_vk_helpers.o
-          /opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar rcs /opt/devkitpro/portlibs/switch/lib/libEGL.a /tmp/zink_vk_helpers.o
-          /opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar rcs /opt/devkitpro/portlibs/switch/lib/libGL.a /tmp/zink_vk_helpers.o
           python3 -c '
           import subprocess, re
           nm = "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-nm"
@@ -49,7 +45,7 @@ jobs:
               if m2: defined.add(m2.group(1))
           missing = sorted(s for s in (undef - defined) if s.startswith(("_RNv", "_ZN", "__rust", "rust_")))
           with open("/tmp/rust_compat.c", "w") as f:
-              f.write("#include <stdlib.h>\n#include <string.h>\n")
+              f.write("#include <stdlib.h>\n")
               f.write("void* __rustc__rdl_alloc(size_t s, size_t a) { (void)a; return malloc(s ? s : 1); }\n")
               f.write("void* __rustc__rdl_alloc_zeroed(size_t s, size_t a) { (void)a; return calloc(1, s ? s : 1); }\n")
               f.write("void* __rustc__rdl_realloc(void* p, size_t o, size_t a, size_t n) { (void)o; (void)a; return realloc(p, n ? n : 1); }\n")
