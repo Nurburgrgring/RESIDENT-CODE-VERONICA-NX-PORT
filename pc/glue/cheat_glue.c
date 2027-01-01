@@ -762,7 +762,7 @@ static void extra_lighter_frame(void)
     if (!(sys->tk_flg & 0x80) || !(sys->sp_flg & 0x2) || (sys->gm_flg & 0x9) || (sys->cb_flg & 0x1)) return;
 
         /* Spark glint reacts ONLY when the Lighter (55) is currently equipped in the player's hands */
-    int lighter_equipped = (plp && (plp->wpnr_no == 55 || plp->wpnl_no == 55));
+        int lighter_equipped = (iv[0] >= 1 && iv[0] <= 11 && (((iv[iv[0]] >> 16) & 0xFF) == 55));
     if (!lighter_equipped) {
         if (fire_slot >= 0 && (eff[fire_slot].flg & 1)) eff[fire_slot].flg = 0;
         fire_slot = -1;
