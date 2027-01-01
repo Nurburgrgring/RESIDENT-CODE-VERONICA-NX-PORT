@@ -5,7 +5,10 @@
  * weapon); with the quick knife on the knife is not counted either, it has its own key.
  *
  * Quick lighter: bound to the Flashlight control key (pad_flashlight). Pressing it equips the lighter (item 55)
- * if present in the bag, and pressing it again puts it away or restores the previously equipped weapon. */
+ * if present in the bag, and pressing it again puts it away or restores the previously equipped weapon.
+ *
+ * Aim-with-lighter: holding the aim button while the lighter is equipped temporarily draws the previous
+ * (or first available) weapon, and restores the lighter once aim is released and the weapon is lowered. */
 #include "../../decomp/include/ps2/veronica/prog/types.h"
 #include "../../decomp/include/ps2/veronica/prog/main.h"
 #include "../../decomp/include/ps2/veronica/prog/sub1.h"
@@ -26,6 +29,7 @@ extern PARTS parts_06b[24];
 
 #define KNIFE 8                                 /* item 8 "Combat Knife" (knife_glue.c) */
 #define LIGHTER 55                              /* item 55, the lighter (itemview.c LighterOpen) */
+#define AIM_BIT 0x10u                           /* virtual pad bit for Aim (R1) */
 #define ID(v) ((int)((v) >> 16 & 0xFF))         /* item id without the ammo kind (WeaponSet's switch) */
 
 static int pending, pending_t;                  /* -1 previous, 1 next, 0 none */
@@ -33,6 +37,7 @@ static unsigned int was_keys;
 static int was_lighter_key;
 static int lighter_pending;
 static int prev_wpn_slot, prev_wpn_id;
+static int lighter_aim_active;                  /* 1 while weapon is temporarily drawn for aiming */
 
 static unsigned int* inv(void) { return &sys->itm[(sys->ply_id & 3) * 16]; }
 static int bag_n(void) { return (sys->gm_flg & 0x8000000) ? 11 : 9; }   /* [1] the lighter's slot, [2..] the grid */
@@ -61,6 +66,26 @@ static int find_lighter(void)
     return 0;
 }
 
+static int find_best_weapon(void)
+{
+    unsigned int* iv = inv();
+    int n = bag_n();
+    if (prev_wpn_id && prev_wpn_id != LIGHTER) {
+        if (prev_wpn_slot >= 1 && prev_wpn_slot <= n && ID(iv[prev_wpn_slot]) == prev_wpn_id) return prev_wpn_slot;
+        for (int i = 1; i <= n; i++) {
+            if (ID(iv[i]) == prev_wpn_id) return i;
+        }
+    }
+    for (int i = 1; i <= n; i++) {
+        if (weapon(ID(iv[i]))) return i;
+    }
+    for (int i = 1; i <= n; i++) {
+        int id = ID(iv[i]);
+        if (id > 0 && id < 156 && (itemdata[id].type & 0x1) && id != LIGHTER) return i;
+    }
+    return 0;
+}
+
 static void toggle_lighter(void)
 {
     unsigned int* iv = inv();
@@ -84,6 +109,7 @@ static void toggle_lighter(void)
         pc_weapon_load_started();
         prev_wpn_slot = 0;
         prev_wpn_id = 0;
+        lighter_aim_active = 0;
     } else {
         /* equip the lighter and remember what was in hand */
         prev_wpn_slot = (int)iv[0];
@@ -91,6 +117,7 @@ static void toggle_lighter(void)
         swork.pip = S32(iv);
         WeaponSet(lslot, lslot);
         pc_weapon_load_started();
+        lighter_aim_active = 0;
     }
 }
 
@@ -114,6 +141,7 @@ static void equip(int dir)
     swork.pip = S32(iv);
     WeaponSet(at, at);   /* as the inventory: weapon number, equipped slot, weapon file load, motion reset */
     pc_weapon_load_started();
+    lighter_aim_active = 0;
 }
 
 static void request(int dir)
@@ -126,14 +154,47 @@ static void request(int dir)
     pending_t = 15;   /* game frames: a press just before the weapon is down counts */
 }
 
-void wpn_game_exit(void) { pending = 0; lighter_pending = 0; prev_wpn_slot = 0; prev_wpn_id = 0; }
+void wpn_game_exit(void) { pending = 0; lighter_pending = 0; prev_wpn_slot = 0; prev_wpn_id = 0; lighter_aim_active = 0; }
 
 /* knife_pad (pad.c bhSetPad), after the quick knife */
 void wpn_pad(void)
 {
     unsigned int keys = 0, press;
-    int n, lkey;
+    unsigned int* iv;
+    int n, lkey, aim_held, cur_id;
     if (!sys || !plp) return;
+
+    iv = inv();
+    cur_id = iv[0] ? ID(iv[iv[0]]) : 0;
+    aim_held = (pad_ps & AIM_BIT) != 0;
+
+    /* Auto-draw weapon when aiming while holding the lighter */
+    if (!lighter_aim_active) {
+        if (aim_held && cur_id == LIGHTER && pc_in_play(plp, 0) && !knife_busy() && g_cheat.noclip != 2) {
+            int to = find_best_weapon();
+            if (to) {
+                prev_wpn_slot = to;
+                prev_wpn_id = ID(iv[to]);
+                if (prev_wpn_id == 10) parts_06b[17].anim = bhCkFlg(sys->ev_flg, 74) ? 12 : 11;
+                swork.pip = S32(iv);
+                WeaponSet(to, to);
+                pc_weapon_load_started();
+                lighter_aim_active = 1;
+            }
+        }
+    } else {
+        if (!pc_in_play(plp, 0) || plp->hp <= 0 || cur_id == LIGHTER) {
+            lighter_aim_active = 0;
+        } else if (!aim_held && pc_weapon_at_rest() && !knife_busy()) {
+            int lslot = find_lighter();
+            if (lslot) {
+                swork.pip = S32(iv);
+                WeaponSet(lslot, lslot);
+                pc_weapon_load_started();
+            }
+            lighter_aim_active = 0;
+        }
+    }
 
     /* quick lighter on the Flashlight key */
     lkey = pad_flashlight();
