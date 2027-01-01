@@ -883,7 +883,7 @@ void overlay_render(void)
     /* without a window ImGui leaves the cursor alone (menu_mouse_update shows/hides it) */
     if (windows) ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange;
     else ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
-    bool crosshair = g_tps.on && g_tps.crosshair && g_tps.cam_active && g_tps.aiming;
+    bool crosshair = (g_tps.on || g_tps.cam_active) && g_tps.crosshair && g_tps.cam_active && g_tps.aiming;
     char upd[32];
     bool notice = !visible && update_title_up() && update_newer(upd, sizeof upd);   /* the title screen: an update */
     if (!windows && !g_config.show_fps && !crosshair && !notice) return;
