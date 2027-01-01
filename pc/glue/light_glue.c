@@ -9,7 +9,7 @@
 #include "pc_rules.h"
 #include <stdlib.h>
 #include <string.h>
-
+#include <SDL3/SDL_timer.h>
 int pc_light_falloff(void);
 int pc_light_soft(void);
 int pc_light_main(void);
@@ -19,6 +19,9 @@ int pc_light_wet(void);
 void pc_flashlight_config(int* brightness, int* range, int* beam);
 int pc_flashlight_enabled(void);
 int pc_in_play(const BH_PWORK* p, int scope);
+int pc_has_firearm(void);
+int pc_extra_lighter_glint(float* x, float* y, float* z);
+
 
 extern CNK_LIGHTING* pNaCnkCrntLighting;
 
@@ -181,22 +184,31 @@ uint32_t pc_light_set(int color_mode)
     return stream_light_set(s);
 }
 
-int pc_flash_light(float* out)
-{
-    if (!flash_made) flash_make();
-    memcpy(out, flash, sizeof(flash));
-    return flash[3] > 0.0f;
-}
-
 int pc_light_points(float* out, int max)
 {
     const CNK_LIGHT* l = P32(struct CNK_LIGHT *, pNaCnkCrntLighting->pLightTop);
     int n = 0;
+    float gx, gy, gz;
     for (int k = 0; k < pNaCnkCrntLighting->lLightMax && n < max; k++, l++) {
         if (!l->ulState || l->ulMode == 0 || !(l->fFarRR > 0.0f)) continue;
         float* o = out + 8 * n++;
         o[0] = l->fCx; o[1] = l->fCy; o[2] = l->fCz; o[3] = l->fFarRR;
         o[4] = l->fR; o[5] = l->fG; o[6] = l->fB; o[7] = l->fNearRR;
+    }
+    /* Small warm flickering dynamic glint on uncollected extra lighter: 1.5s interval, 400ms burn */
+    if (n < max && pc_extra_lighter_glint(&gx, &gy, &gz)) {
+        uint32_t ms = SDL_GetTicks();
+        uint32_t phase = ms % 1900u;   /* 1500 ms off + 400 ms on */
+        if (phase >= 1500u) {
+            float t = (phase - 1500u) / 400.0f;
+            float env = sinf(t * 3.14159265f);   /* smooth rise and fade */
+            float flicker = 0.85f + 0.15f * sinf(ms * 0.09f);
+            float intensity = env * flicker * 1.4f;
+            float* o = out + 8 * n++;
+            o[0] = gx; o[1] = gy; o[2] = gz; o[3] = 14.0f * 14.0f;   /* small 14-unit radius */
+            o[4] = 1.0f * intensity; o[5] = 0.65f * intensity; o[6] = 0.22f * intensity;
+            o[7] = 1.0f;
+        }
     }
     return n;
 }
