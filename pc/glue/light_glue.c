@@ -34,12 +34,12 @@ static float flash_dir[3];
 static int flash_aimed;
 static float flash[16];
 
-/* stream_submit, once per game frame: tactical flashlight turns on strictly while aiming */
+/* stream_submit, once per game frame: tactical flashlight turns on strictly in aiming stance with a firearm */
 void pc_light_frame(void)
 {
     int play = pc_in_play(&ply, 0);
-    int aiming = play && (ply.mode1 == 1 || (tps_cam_active && g_tps.aiming) || ((sys->pad_ps & 0x10) != 0) || ((sys->pad_on & 0x10) != 0));
-    flash_on = aiming && pc_flashlight_enabled();
+    int aiming = play && (ply.mode1 == 1) && (tps_cam_active || g_tps.aiming);
+    flash_on = aiming && pc_flashlight_enabled() && pc_has_firearm();
     flash_made = 0;
     raining = 0;
     for (int i = 0; i < 512 && !raining; i++) raining = (eff[i].flg & 1) && eff[i].id == 100;
