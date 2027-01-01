@@ -152,8 +152,6 @@ void host_log(const char* fmt, ...)
 {
     (void)fmt;
 }
-    __atomic_store_n(&busy, 0, __ATOMIC_RELEASE);
-}
 
 void host_fatal(const char* fmt, ...)
 {
