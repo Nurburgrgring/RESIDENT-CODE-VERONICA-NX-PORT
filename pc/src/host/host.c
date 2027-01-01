@@ -150,20 +150,8 @@ SDL_GLContext g_gl;
 
 void host_log(const char* fmt, ...)
 {
-    extern void log_keep(const char* fmt, va_list ap);
-    static int busy;   /* one message at a time: the room scan's thread logs while the game does
-                          (stderr is unbuffered: messages came out cut into each other) */
-    va_list ap;
-    int spin = 0;
-    while (__atomic_exchange_n(&busy, 1, __ATOMIC_ACQUIRE) && ++spin < 1000000) {}   /* bounded: a crash inside a message still gets logged */
-    va_start(ap, fmt);
-    log_keep(fmt, ap);   /* the last messages, for the crash report (log.c) */
-    va_end(ap);
-    if (g_config.log_level > 0) {
-        va_start(ap, fmt);
-        vfprintf(stderr, fmt, ap);
-        va_end(ap);
-    }
+    (void)fmt;
+}
     __atomic_store_n(&busy, 0, __ATOMIC_RELEASE);
 }
 
@@ -385,10 +373,10 @@ int main(int argc, char** argv)
     /* always a log, opened first, in the NRO's folder (no command line from the homebrew menu) */
     SDL_CreateDirectory("sdmc:/switch/recvx");
     pc_chdir("sdmc:/switch/recvx/");
-    SDL_strlcpy(log_path, "sdmc:/switch/recvx/recvx.log", sizeof(log_path));
+    //SDL_strlcpy(log_path, "sdmc:/switch/recvx/recvx.log", sizeof(log_path));
     { extern void log_start(const char*); log_start(log_path); }
-    host_log("switch: boot, argc %d argv0 %s\n", argc, argc > 0 && argv[0] ? argv[0] : "-");
-      ("MESA_SWITCH_GL_DRIVER", "zink", 1);
+    //host_log("switch: boot, argc %d argv0 %s\n", argc, argc > 0 && argv[0] ? argv[0] : "-");
+    setenv("MESA_SWITCH_GL_DRIVER", "zink", 1);
     setenv("MESA_LOADER_DRIVER_OVERRIDE", "zink", 1);
     setenv("MESA_GL_VERSION_OVERRIDE", "3.3", 1);
     setenv("MESA_GLSL_VERSION_OVERRIDE", "330", 1);
@@ -396,8 +384,8 @@ int main(int argc, char** argv)
     setenv("MESA_SHADER_CACHE_DIR", "sdmc:/switch/recvx/shader_cache", 1);
     setenv("ZINK_DESCRIPTORS", "db", 1);
     setenv("NVK_DEBUG", "no_comp,no_gmem,no_cb_cull", 1);
-
-    {   /* debugging aid: sdmc:/switch/recvx/env.txt, one NAME=value per line, sets environment
+    
+       {   /* debugging aid: sdmc:/switch/recvx/env.txt, one NAME=value per line, sets environment
            variables (RECVX_INPUT, RECVX_DUMP_FRAMES, ...: no shell on the Switch) */
         FILE* e = fopen("sdmc:/switch/recvx/env.txt", "rb");
         char line[4096];
