@@ -28,6 +28,13 @@
 #include <string.h>
 #include <math.h>
 
+#ifndef GL_RGBA16F
+#define GL_RGBA16F 0x881A
+#endif
+#ifndef GL_HALF_FLOAT
+#define GL_HALF_FLOAT 0x140B
+#endif
+
 extern SDL_Window* g_window;
 
 /* ---------------- configuration ---------------- */
@@ -929,9 +936,46 @@ void gs_renderer_init(void)
             }
 #undef U
         }
-        host_log("gs: %d shader variants compiled in %.0f ms\n", n, (SDL_GetTicksNS() - t0) / 1e6);
+        {
+            GLuint w_vao, w_fbo, w_col, w_dep;
+            glGenVertexArrays(1, &w_vao);
+            glBindVertexArray(w_vao);
+            glGenFramebuffers(1, &w_fbo);
+            glBindFramebuffer(GL_FRAMEBUFFER, w_fbo);
+
+            glGenTextures(1, &w_col);
+            glBindTexture(GL_TEXTURE_2D, w_col);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, 1, 1, 0, GL_RGBA, GL_HALF_FLOAT, NULL);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, w_col, 0);
+
+            glGenTextures(1, &w_dep);
+            glBindTexture(GL_TEXTURE_2D, w_dep);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT32F, 1, 1, 0, GL_DEPTH_COMPONENT, GL_FLOAT, NULL);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, w_dep, 0);
+
+            glViewport(0, 0, 1, 1);
+            glDisable(GL_SCISSOR_TEST);
+            glDisable(GL_DEPTH_TEST);
+            glDisable(GL_BLEND);
+
+            for (int v = 0; v < NPROG; v++) {
+                if (!progs[v]) continue;
+                glUseProgram(progs[v]);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
+            glFinish();
+
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            glBindVertexArray(0);
+            glDeleteTextures(1, &w_col);
+            glDeleteTextures(1, &w_dep);
+            glDeleteFramebuffers(1, &w_fbo);
+            glDeleteVertexArrays(1, &w_vao);
+        }
+        host_log("gs: %d shader variants compiled & warmed up in %.0f ms\n", n, (SDL_GetTicksNS() - t0) / 1e6);
     }
     present_prog = compile(present_vs, present_fs);
+
     up_tex = glGetUniformLocation(present_prog, "u_tex");
     up_rect = glGetUniformLocation(present_prog, "u_rect");
     up_pic = glGetUniformLocation(present_prog, "u_pic");
