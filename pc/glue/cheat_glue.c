@@ -691,7 +691,6 @@ static void extra_lighter_frame(void)
 {
     static int last_room = -1;
     static int zone_idx = -1;
-    static int fire_slot = -1;
     static int cycle_timer = 0;
     const int target_stg = 0, target_room = 9;
     const float lx = 70.1f, ly = 0.0f, lz = 125.9f;
@@ -699,7 +698,6 @@ static void extra_lighter_frame(void)
 
     if (rk != last_room) {
         zone_idx = -1;
-        fire_slot = -1;
         cycle_timer = 75;
         extra_lighter_active = 0;
         last_room = rk;
@@ -813,7 +811,7 @@ void cheat_frame(void)
         if ((sys->gm_flg & 0x9) || (sys->cb_flg & 0x1)) g_cheat.result = "can't teleport now";
         else {
             teleport(g_cheat.tp_stg, g_cheat.tp_rom, g_cheat.tp_pos);
-            g_cheat.result = "teleporting";
-        }
+        g_cheat.result = "teleporting";
     }
+  }
 }
