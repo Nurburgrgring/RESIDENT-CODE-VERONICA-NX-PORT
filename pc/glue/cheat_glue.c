@@ -673,6 +673,49 @@ static void item_trace(const unsigned int* inv)
     printf("\n");
 }
 
+void CallSystemSe(int SlotNo, int SeNo);
+
+/* Extra Lighter spawn at Stg 0 Room 5 (-255.3, 0.0, 26.6) into a regular bag slot (can be stored in Item Box) */
+static void extra_lighter_frame(unsigned int* inv, int slots)
+{
+    static int sparkle_slot = -1;
+    static int last_room = -1;
+    const float lx = -255.3f, ly = 2.5f, lz = 26.6f;
+    int rk = room_key();
+
+    if (rk != last_room) {
+        sparkle_slot = -1;
+        last_room = rk;
+    }
+
+    if (sys->stg_no != 0 || sys->rom_no != 5) return;
+    if (!(sys->tk_flg & 0x80) || !(sys->sp_flg & 0x2) || (sys->gm_flg & 0x9) || (sys->cb_flg & 0x1)) return;
+
+    /* Already picked up in this playthrough (saved in it_flg bit 250) */
+    if (sys->it_flg[250 >> 5] & (0x80000000u >> (250 & 31))) return;
+
+    /* Spawn item glint/sparkle effect at the exact coordinates */
+    if (sparkle_slot < 0 || !(eff[sparkle_slot].flg & 1)) {
+        POINT pt = { lx, ly, lz, 0, 0, 0 };
+        sparkle_slot = bhSetEffectEvt(24, &pt, 0, 0, 0);
+    }
+
+    /* Pick up into a regular inventory slot (2 .. 2+slots-1) when player presses Action (0x20) */
+    float dx = plp->px - lx, dz = plp->pz - lz;
+    if (dx * dx + dz * dz < 16.0f * 16.0f && (sys->pad_ps & 0x20)) {
+        for (int i = 2; i < 2 + slots; i++) {
+            if (!(inv[i] >> 16)) {
+                inv[i] = (55u << 16) | 1u;
+                sys->it_flg[250 >> 5] |= (0x80000000u >> (250 & 31));
+                if (sparkle_slot >= 0 && (eff[sparkle_slot].flg & 1)) eff[sparkle_slot].flg = 0;
+                sparkle_slot = -1;
+                CallSystemSe(0, 2);
+                break;
+            }
+        }
+    }
+}
+
 void cheat_frame(void)
 {
     unsigned int* inv;
@@ -684,7 +727,11 @@ void cheat_frame(void)
     slots = (sys->gm_flg & 0x8000000) ? 10 : 8;
     if (P32(unsigned int *, sys->mes_ip)) read_names();
     item_trace(inv);
-    if (sys->tk_flg && (sys->sp_flg & 0x2)) scripted(inv);   /* in game */
+        if (sys->tk_flg && (sys->sp_flg & 0x2)) {
+        scripted(inv);   /* in game */
+        extra_lighter_frame(inv, slots);
+    }
+
     unlock_switch();
 
     g_cheat.hp = plp->hp;
