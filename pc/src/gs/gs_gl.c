@@ -970,7 +970,7 @@ void gs_renderer_init(void)
             glDeleteTextures(1, &w_col);
             glDeleteTextures(1, &w_dep);
             glDeleteFramebuffers(1, &w_fbo);
-            glDeleteVertexArrays(1, &w_vao);
+            
         }
         host_log("gs: %d shader variants compiled & warmed up in %.0f ms\n", n, (SDL_GetTicksNS() - t0) / 1e6);
     }
