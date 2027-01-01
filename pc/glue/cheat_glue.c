@@ -749,8 +749,6 @@ static void extra_lighter_frame(void)
 
     O_WRK* op = &P32(struct O_WRK *, sys->itwp)[63];
     if (taken || !(op->flg & 0x1)) {
-        if (fire_slot >= 0 && (eff[fire_slot].flg & 1)) eff[fire_slot].flg = 0;
-        fire_slot = -1;
         op->flg = 0;
         sys->metcp[zone_idx].flg = 0;
         sys->it_flg[250 >> 5] |= (0x80000000u >> (250 & 31));
@@ -761,22 +759,13 @@ static void extra_lighter_frame(void)
 
     if (!(sys->tk_flg & 0x80) || !(sys->sp_flg & 0x2) || (sys->gm_flg & 0x9) || (sys->cb_flg & 0x1)) return;
 
-    /* Cycle: 90 frames (1.5s) off -> spawn ONE tiny flame #24 for 24 frames (400ms) -> extinguish */
-    cycle_timer++;
-    if (cycle_timer == 90) {
-        POINT pt = { lx, ly + 0.5f, lz, 0, 0, 0 };
-        fire_slot = bhSetEffectEvt(1, &pt, 0, 0, 0);
-        if (fire_slot >= 0) {
-            eff[fire_slot].sx = 0.25f;
-            eff[fire_slot].sy = 0.25f;
-            eff[fire_slot].sz = 0.25f;
-        }
-    } else if (cycle_timer >= 105) {
-        if (fire_slot >= 0 && (eff[fire_slot].flg & 1)) eff[fire_slot].flg = 0;
-        fire_slot = -1;
+       /* Instant single-tick micro-spark pulse (#24) every 1.5s (90 frames) */
+    if (++cycle_timer >= 90) {
         cycle_timer = 0;
+        POINT pt = { lx, ly + 0.5f, lz, 0, 0, 0 };
+        int s = bhSetEffectEvt(24, &pt, 0, 0, 0);
+        if (s >= 0) eff[s].flg = 0;
     }
-}
 
 void cheat_frame(void)
 {
