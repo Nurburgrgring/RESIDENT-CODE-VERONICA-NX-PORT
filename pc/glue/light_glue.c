@@ -1,10 +1,11 @@
-/* Vertex and per-pixel lighting, wet surfaces (flashlight removed in favor of quick lighter) */
+/* Vertex and per-pixel lighting, wet surfaces, and tactical aim-only sodium-lamp warm flashlight */
 #include "../../decomp/include/ps2/veronica/prog/types.h"
 #include "../../decomp/include/ps2/veronica/prog/ps2_NaMatrix.h"
 #include "../../decomp/include/ps2/veronica/prog/ps2_Vu1Strip.h"
 #include "../../decomp/include/ps2/veronica/prog/main.h"
 #include <math.h>
 #include "../src/gs/stream.h"
+#include "../src/host/tps.h"
 #include "pc_rules.h"
 #include <stdlib.h>
 #include <string.h>
@@ -15,14 +16,28 @@ int pc_light_main(void);
 int pc_light_ambient(void);
 int pc_light_pixel(void);
 int pc_light_wet(void);
+void pc_flashlight_config(int* brightness, int* range, int* beam);
+int pc_flashlight_enabled(void);
+int pc_in_play(const BH_PWORK* p, int scope);
 
 extern CNK_LIGHTING* pNaCnkCrntLighting;
 
+static int flash_on, flash_made;
 static int raining;
 int pc_wet_active(void) { return raining && pc_light_wet() > 0; }
 
+#define FLASH_EASE 0.45f
+static float flash_dir[3];
+static int flash_aimed;
+static float flash[16];
+
+/* stream_submit, once per game frame: tactical flashlight turns on strictly while aiming */
 void pc_light_frame(void)
 {
+    int play = pc_in_play(&ply, 0);
+    int aiming = play && (ply.mode1 == 1 || (tps_cam_active && g_tps.aiming) || ((sys->pad_ps & 0x10) != 0) || ((sys->pad_on & 0x10) != 0));
+    flash_on = aiming && pc_flashlight_enabled();
+    flash_made = 0;
     raining = 0;
     for (int i = 0; i < 512 && !raining; i++) raining = (eff[i].flg & 1) && eff[i].id == 100;
 }
@@ -30,11 +45,55 @@ void pc_light_frame(void)
 int pc_flashlight_battery(float* level, int* on)
 {
     *level = 1.0f;
-    *on = 0;
+    *on = flash_on;
     return 0;
 }
 
-int pc_flashlight_lit(void) { return 0; }
+int pc_flashlight_lit(void) { return flash_on && plp == &ply && pc_in_play(&ply, 0); }
+
+static void flash_make(void)
+{
+    const float* m = (const float*)P32(float (*)[16], cam.mtx);
+    int brightness, range, beam;
+    float a, s, c, o[3], d[3], k;
+    flash_made = 1;
+    memset(flash, 0, sizeof(flash));
+    if (!pc_flashlight_lit()) { flash_aimed = 0; return; }
+    pc_flashlight_config(&brightness, &range, &beam);
+    a = plp->ay * (3.14159265f / 32768.0f); s = sinf(a); c = cosf(a);
+    o[0] = plp->px - s * 4.0f; o[1] = plp->py + 12.0f; o[2] = plp->pz - c * 4.0f;
+    if (plp->mode1 == 1 || (tps_cam_active && g_tps.aiming)) {
+        NJS_MATRIX mx;
+        NJS_VECTOR v = { 0, 0, -1.0f }, vv;
+        njUnitMatrix(&mx);
+        njRotateXYZ(&mx, plp->wax, plp->ay, 0);
+        njCalcVector(&mx, &v, &vv);
+        d[0] = vv.x; d[1] = vv.y; d[2] = vv.z;
+    } else {
+        d[0] = -s * 0.940f; d[1] = -0.342f; d[2] = -c * 0.940f;
+    }
+    if (flash_aimed) {
+        float l;
+        for (int i = 0; i < 3; i++) d[i] = flash_dir[i] + (d[i] - flash_dir[i]) * FLASH_EASE;
+        l = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        if (l > 1e-4f) for (int i = 0; i < 3; i++) d[i] /= l;
+    }
+    memcpy(flash_dir, d, sizeof(flash_dir));
+    flash_aimed = 1;
+    for (int i = 0; i < 3; i++) {
+        flash[i] = m[i] * o[0] + m[4 + i] * o[1] + m[8 + i] * o[2] + m[12 + i];
+        flash[4 + i] = m[i] * d[0] + m[4 + i] * d[1] + m[8 + i] * d[2];
+    }
+    k = 1.0f / sqrtf(flash[4] * flash[4] + flash[5] * flash[5] + flash[6] * flash[6]);
+    flash[4] *= k; flash[5] *= k; flash[6] *= k;
+    flash[3] = 1.0f;
+    flash[7] = (float)range;
+    k = brightness / 100.0f * 1.85f;   /* warm sodium-lamp (DNaT) amber-yellow ~2000K */
+    flash[8] = 1.0f * k; flash[9] = 0.58f * k; flash[10] = 0.16f * k;
+    flash[11] = (0.35f * range) * (0.35f * range);
+    flash[12] = cosf(beam * 0.6f * 3.14159265f / 180.0f); flash[13] = cosf(beam * 3.14159265f / 180.0f);
+    flash[14] = 0.15f; flash[15] = 60.0f;
+}
 
 static int options(void) { return pc_light_falloff() || pc_light_soft() > 0 || pc_light_main() != 100; }
 
@@ -117,13 +176,16 @@ uint32_t pc_light_set(int color_mode)
         o[4] = l->fNearRR; o[5] = l->fFarRR; o[6] = l->fI;
         o[8] = l->fR; o[9] = l->fG; o[10] = l->fB;
     }
+    if (!flash_made) flash_make();
+    memcpy(s + 88, flash, sizeof(flash));
     return stream_light_set(s);
 }
 
 int pc_flash_light(float* out)
 {
-    memset(out, 0, 16 * sizeof(float));
-    return 0;
+    if (!flash_made) flash_make();
+    memcpy(out, flash, sizeof(flash));
+    return flash[3] > 0.0f;
 }
 
 int pc_light_points(float* out, int max)
