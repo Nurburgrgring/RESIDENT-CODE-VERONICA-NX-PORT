@@ -166,7 +166,7 @@ void wpn_pad(void)
 
     iv = inv();
     cur_id = iv[0] ? ID(iv[iv[0]]) : 0;
-    aim_held = (pad_ps & AIM_BIT) != 0;
+    aim_held = (sys->pad_ps & AIM_BIT) != 0;
 
     /* Auto-draw weapon when aiming while holding the lighter */
     if (!lighter_aim_active) {
