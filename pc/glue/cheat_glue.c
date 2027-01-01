@@ -675,19 +675,29 @@ static void item_trace(const unsigned int* inv)
 
 void CallSystemSe(int SlotNo, int SeNo);
 
-/* Extra Lighter spawn at Stg 0 Room 9 (70.1, 0.0, 125.9): native crouch + Yes/No prompt (one-time pickup + subtle glint) */
+static int extra_lighter_active;
+
+int pc_extra_lighter_glint(float* x, float* y, float* z)
+{
+    if (!extra_lighter_active) return 0;
+    *x = 70.1f;
+    *y = 2.5f;
+    *z = 125.9f;
+    return 1;
+}
+
+/* Extra Lighter spawn at Stg 0 Room 9 (70.1, 0.0, 125.9): native crouch + Yes/No prompt (one-time pickup) */
 static void extra_lighter_frame(void)
 {
     static int last_room = -1;
     static int zone_idx = -1;
-    static int glint_timer = 0;
     const int target_stg = 0, target_room = 9;
     const float lx = 70.1f, ly = 0.0f, lz = 125.9f;
     int rk = room_key();
 
     if (rk != last_room) {
         zone_idx = -1;
-        glint_timer = 135;
+        extra_lighter_active = 0;
         last_room = rk;
 
         if (sys->stg_no == target_stg && sys->rom_no == target_room &&
@@ -716,10 +726,14 @@ static void extra_lighter_frame(void)
             exp->d = 32.0f;
             exp->prm0 = 63;         /* points to sys->itwp[63] */
             zone_idx = zi;
+            extra_lighter_active = 1;
         }
     }
 
-    if (sys->stg_no != target_stg || sys->rom_no != target_room || zone_idx < 0) return;
+    if (sys->stg_no != target_stg || sys->rom_no != target_room || zone_idx < 0) {
+        extra_lighter_active = 0;
+        return;
+    }
 
     /* Check if player picked up item 55 into any regular bag slot (2 .. 2+slots-1) */
     const unsigned int* iv = &sys->itm[(sys->ply_id & 3) * 16];
@@ -731,23 +745,14 @@ static void extra_lighter_frame(void)
 
     O_WRK* op = &P32(struct O_WRK *, sys->itwp)[63];
     if (taken || !(op->flg & 0x1)) {
-        /* Disable both item slot and examine trigger zone forever */
         op->flg = 0;
         sys->metcp[zone_idx].flg = 0;
         sys->it_flg[250 >> 5] |= (0x80000000u >> (250 & 31));
         zone_idx = -1;
-        return;
-    }
-
-    if (!(sys->tk_flg & 0x80) || !(sys->sp_flg & 0x2) || (sys->gm_flg & 0x9) || (sys->cb_flg & 0x1)) return;
-
-    /* Single subtle item glint star (#26) every ~2.5 seconds (150 frames) */
-    if (++glint_timer >= 150) {
-        glint_timer = 0;
-        POINT pt = { lx, ly + 1.5f, lz, 0, 0, 0 };
-        bhSetEffectEvt(26, &pt, 0, 0, 0);
+        extra_lighter_active = 0;
     }
 }
+
 
 void cheat_frame(void)
 {
