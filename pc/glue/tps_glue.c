@@ -15,6 +15,7 @@
 #include "../../decomp/include/ps2/veronica/prog/Motion.h"
 #include "../../decomp/include/ps2/veronica/prog/sdfunc.h"
 #include "../../decomp/include/ps2/veronica/prog/hitchk.h"
+#include "../../decomp/include/ps2/veronica/prog/item.h"
 #include "../src/host/tps.h"
 #include "../src/host/modern.h"
 #include "../src/host/bindings.h"
@@ -1652,12 +1653,28 @@ static int aim_walking;                 /* walked this tick */
 static float aim_leg_w;                 /* the walking legs' weight over the aim's, eased */
 static int aim_fix_off;                 /* this tick's planted-foot correction (flg 0x40000) taken off, to give back */
 
+static int aim_tps_hold;
+
+int pc_has_firearm(void)
+{
+    if (!sys) return 0;
+    const unsigned int* iv = &sys->itm[(sys->ply_id & 3) * 16];
+    int n = (sys->gm_flg & 0x8000000) ? 11 : 9;
+    for (int i = 1; i <= n; i++) {
+        int id = (int)((iv[i] >> 16) & 0xFF);
+        if (id > 0 && id < 156 && (itemdata[id].type & 0x1) && id != 8 && id != 55) return 1;
+    }
+    return 0;
+}
+
 static int aim_walk_ok(void)
 {
+    if (aim_tps_hold) return 0;   /* RE4 style: stand still while aiming */
     return g_tps.aim_move && pad_cam && tps_cam_active && plp->mode0 == 1 && plp->mode1 == 1 &&
            ((plp->mode2 >= 65 && plp->mode2 <= 67) || plp->mode2 == 69) && !(WpnTab[plp->wpnr_no].flg & 0x40000000) &&
            P32(struct ML_WORK *, plp->mlwP)->obj_num > LEG_LAST && P32(unsigned char *, plp->exp0);
 }
+
 static int aim_dmlvl(void) { return (sys->gm_flg & 0x1000000) ? 0 : ((EXP_WORK*)P32(unsigned char *, plp->exp0))->dmlvl; }   /* (as bhCPM2_act_wlk) */
 static int aim_leg_mtn(int back) { return PlMtnAct[((EXP_WORK*)P32(unsigned char *, plp->exp0))->wpntp][aim_dmlvl()][back ? 4 : 2]; }
 
@@ -2018,7 +2035,6 @@ static void eff_trace(void)
 void tps_frame(void)
 {
     static int efftrace = -1;
-    static int aim_tps_hold;
     if (efftrace < 0) efftrace = getenv("RECVX_EFF_TRACE") != NULL;
     if (efftrace) eff_trace();
     int on = g_tps.on;
@@ -2026,8 +2042,8 @@ void tps_frame(void)
     if (!init++) trace = getenv("RECVX_TPS_TRACE") ? atoi(getenv("RECVX_TPS_TRACE")) : 0;
 
     /* Hybrid Aim-TPS: while in classic fixed-camera mode (g_tps.on == 0), holding the aim button (L2)
-       switches to over-the-shoulder 3rd-person view, and releasing it returns to classic camera */
-    if (!on && sys && plp && pc_in_play(plp, 0)) {
+       switches to over-the-shoulder 3rd-person view ONLY if a firearm/bowgun is in the inventory */
+    if (!on && sys && plp && pc_in_play(plp, 0) && pc_has_firearm()) {
         int aim_down = ((sys->pad_ps & 0x10) != 0) || ((sys->pad_on & 0x10) != 0) || ((tps_input_keys(0) & TPS_K_AIM) != 0);
         if (aim_down) {
             aim_tps_hold = 1;
@@ -2043,11 +2059,7 @@ void tps_frame(void)
     mouse_moved = mouse_dx != 0 || mouse_dy != 0;
     if (tps_on && !on) deactivate();
     tps_on = on;
-    /* the gamepad's third-person rows play while our camera is, the game not frozen (menus,
-       messages, pick-ups, their fades), through hits, grabs and weapon loads (a held trigger or
-       quick knife stays held) */
     g_tps.kb_play = on && pc_in_game() && !pc_options_up();
     g_tps.pad_play = on && g_tps.pad_modern && (tps_cam_active || in_scope()) && sys && (sys->sp_flg & 0x40) && !(sys->ss_flg & 0x400000);
-    /* with or without third person: the player has control, so no menu has the mouse (menu_mouse.c) */
-    g_menu_mouse.play = pc_in_game() && plp && pc_in_play(plp, 1);   /* (the scope too: its mouse aim) */
+    g_menu_mouse.play = pc_in_game() && plp && pc_in_play(plp, 1);
 }
