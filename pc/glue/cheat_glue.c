@@ -757,15 +757,17 @@ static void extra_lighter_frame(void)
 
     if (!(sys->tk_flg & 0x80) || !(sys->sp_flg & 0x2) || (sys->gm_flg & 0x9) || (sys->cb_flg & 0x1)) return;
 
-       /* Instant single-tick micro-spark pulse (#24) every 1.5s (90 frames) */
+         /* Instant single-tick micro-spark pulse (#24) every 1.5s (90 frames) */
     if (++cycle_timer >= 90) {
         cycle_timer = 0;
         POINT pt = { lx, ly + 0.5f, lz, 0, 0, 0 };
         int s = bhSetEffectEvt(24, &pt, 0, 0, 0);
         if (s >= 0) eff[s].flg = 0;
     }
+}
 
 void cheat_frame(void)
+
 {
     unsigned int* inv;
     int max_hp, slots, i, req;
