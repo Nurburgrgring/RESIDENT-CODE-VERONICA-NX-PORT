@@ -695,7 +695,7 @@ static void extra_lighter_frame(void)
             !(sys->it_flg[250 >> 5] & (0x80000000u >> (250 & 31))) && rom->itm_n < 64) {
             int idx = rom->itm_n++;
             O_WRK* op = &P32(struct O_WRK *, sys->itwp)[idx];
-            npSetMemory((unsigned char*)op, sizeof(O_WRK), 0);
+            memset((unsigned char*)op, sizeof(O_WRK), 0);
             op->flg = 0x1;
             op->id = 55;
             op->flr_no = plp ? plp->flr_no : 0;
@@ -711,7 +711,7 @@ static void extra_lighter_frame(void)
             op->idx_ct = idx;
 
             ATR_WORK* exp = &sys->metcp[sys->metc_n++];
-            npSetMemory((unsigned char*)exp, sizeof(ATR_WORK), 0);
+            memset((unsigned char*)exp, sizeof(ATR_WORK), 0);
             exp->flg = 0x1;
             exp->type = 4;          /* examine item/object */
             exp->flr_no = op->flr_no;
