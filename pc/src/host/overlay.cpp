@@ -13,6 +13,7 @@ extern "C" {
 #include "../gs/stream.h"
 #include "../gs/materials.h"
 extern "C" void gs_window_to_screen(float px, float py, float* x, float* y);
+extern "C" int pc_debug_coords(int* stg, int* room, float* x, float* y, float* z);
 #include "tps.h"
 #include "menu_mouse.h"
 #include "bindings.h"
@@ -939,9 +940,15 @@ void overlay_render(void)
         ImGui::SetNextWindowBgAlpha(0.4f);
         ImGui::Begin("##fps", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs |
                                        ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing);
-        ImGui::Text("%.1f fps", ImGui::GetIO().Framerate);
+        int stg = 0, room = 0;
+        float px = 0.0f, py = 0.0f, pz = 0.0f;
+        if (pc_debug_coords(&stg, &room, &px, &py, &pz))
+            ImGui::Text("Stg %d Room %d | X:%.1f Y:%.1f Z:%.1f | %.1f fps", stg, room, px, py, pz, ImGui::GetIO().Framerate);
+        else
+            ImGui::Text("%.1f fps", ImGui::GetIO().Framerate);
         ImGui::End();
     }
+
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }
