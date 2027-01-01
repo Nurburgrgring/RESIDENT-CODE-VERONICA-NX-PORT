@@ -2018,11 +2018,27 @@ static void eff_trace(void)
 void tps_frame(void)
 {
     static int efftrace = -1;
+    static int aim_tps_hold;
     if (efftrace < 0) efftrace = getenv("RECVX_EFF_TRACE") != NULL;
     if (efftrace) eff_trace();
     int on = g_tps.on;
     static int init;
     if (!init++) trace = getenv("RECVX_TPS_TRACE") ? atoi(getenv("RECVX_TPS_TRACE")) : 0;
+
+    /* Hybrid Aim-TPS: while in classic fixed-camera mode (g_tps.on == 0), holding the aim button (L2)
+       switches to over-the-shoulder 3rd-person view, and releasing it returns to classic camera */
+    if (!on && sys && plp && pc_in_play(plp, 0)) {
+        int aim_down = ((sys->pad_ps & 0x10) != 0) || ((sys->pad_on & 0x10) != 0) || ((tps_input_keys(0) & TPS_K_AIM) != 0);
+        if (aim_down) {
+            aim_tps_hold = 1;
+        } else if (aim_tps_hold && plp->mode1 == 0) {
+            aim_tps_hold = 0;
+        }
+        if (aim_tps_hold) on = 1;
+    } else {
+        aim_tps_hold = 0;
+    }
+
     tps_take_mouse(&mouse_dx, &mouse_dy);
     mouse_moved = mouse_dx != 0 || mouse_dy != 0;
     if (tps_on && !on) deactivate();
