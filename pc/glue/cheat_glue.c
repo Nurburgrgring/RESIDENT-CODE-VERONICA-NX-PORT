@@ -675,44 +675,75 @@ static void item_trace(const unsigned int* inv)
 
 void CallSystemSe(int SlotNo, int SeNo);
 
-/* Extra Lighter spawn at Stg 0 Room 5 (-255.3, 0.0, 26.6) into a regular bag slot (can be stored in Item Box) */
-static void extra_lighter_frame(unsigned int* inv, int slots)
+/* Extra Lighter spawn at Stg 0 Room 9 (70.1, 0.0, 125.9) with native crouch + Yes/No item prompt */
+static void extra_lighter_frame(void)
 {
-    static int sparkle_slot = -1;
     static int last_room = -1;
-    const float lx = -255.3f, ly = 2.5f, lz = 26.6f;
+    static int itm_slot = -1;
+    static int glint_timer = 0;
+    const int target_stg = 0, target_room = 9;
+    const float lx = 70.1f, ly = 0.0f, lz = 125.9f;
     int rk = room_key();
 
     if (rk != last_room) {
-        sparkle_slot = -1;
+        itm_slot = -1;
+        glint_timer = 110;
         last_room = rk;
+
+        /* Register native item & examine box once when entering Stg 0 Room 9 */
+        if (sys->stg_no == target_stg && sys->rom_no == target_room &&
+            !(sys->it_flg[250 >> 5] & (0x80000000u >> (250 & 31))) && rom->itm_n < 64) {
+            int idx = rom->itm_n++;
+            O_WRK* op = &P32(struct O_WRK *, sys->itwp)[idx];
+            npSetMemory((unsigned char*)op, sizeof(O_WRK), 0);
+            op->flg = 0x1;
+            op->id = 55;
+            op->flr_no = plp ? plp->flr_no : 0;
+            op->px = lx;
+            op->py = ly;
+            op->pz = lz;
+            op->sx = op->sxb = 1.0f;
+            op->sy = op->syb = 1.0f;
+            op->sz = op->szb = 1.0f;
+            op->mtx = S32((void*)op->mtxbuf);
+            op->clp_jno[0] = 0;
+            op->clp_jno[1] = -1;
+            op->idx_ct = idx;
+
+            ATR_WORK* exp = &sys->metcp[sys->metc_n++];
+            npSetMemory((unsigned char*)exp, sizeof(ATR_WORK), 0);
+            exp->flg = 0x1;
+            exp->type = 4;          /* examine item/object */
+            exp->flr_no = op->flr_no;
+            exp->attr = 0x1;        /* 0x1 = crouch animation + native Yes/No prompt */
+            exp->px = lx - 14.0f;
+            exp->py = ly;
+            exp->pz = lz - 14.0f;
+            exp->w = 28.0f;
+            exp->h = 20.0f;
+            exp->d = 28.0f;
+            exp->prm0 = (unsigned char)idx;
+            itm_slot = idx;
+        }
     }
 
-    if (sys->stg_no != 0 || sys->rom_no != 5) return;
+    if (sys->stg_no != target_stg || sys->rom_no != target_room || itm_slot < 0) return;
+
+    O_WRK* op = &P32(struct O_WRK *, sys->itwp)[itm_slot];
+    if (!(op->flg & 0x1)) {
+        /* Player chose "Yes" and picked up the lighter: save flag so it never respawns */
+        sys->it_flg[250 >> 5] |= (0x80000000u >> (250 & 31));
+        itm_slot = -1;
+        return;
+    }
+
     if (!(sys->tk_flg & 0x80) || !(sys->sp_flg & 0x2) || (sys->gm_flg & 0x9) || (sys->cb_flg & 0x1)) return;
 
-    /* Already picked up in this playthrough (saved in it_flg bit 250) */
-    if (sys->it_flg[250 >> 5] & (0x80000000u >> (250 & 31))) return;
-
-    /* Spawn item glint/sparkle effect at the exact coordinates */
-    if (sparkle_slot < 0 || !(eff[sparkle_slot].flg & 1)) {
-        POINT pt = { lx, ly, lz, 0, 0, 0 };
-        sparkle_slot = bhSetEffectEvt(24, &pt, 0, 0, 0);
-    }
-
-    /* Pick up into a regular inventory slot (2 .. 2+slots-1) when player presses Action (0x20) */
-    float dx = plp->px - lx, dz = plp->pz - lz;
-    if (dx * dx + dz * dz < 16.0f * 16.0f && (sys->pad_ps & 0x20)) {
-        for (int i = 2; i < 2 + slots; i++) {
-            if (!(inv[i] >> 16)) {
-                inv[i] = (55u << 16) | 1u;
-                sys->it_flg[250 >> 5] |= (0x80000000u >> (250 & 31));
-                if (sparkle_slot >= 0 && (eff[sparkle_slot].flg & 1)) eff[sparkle_slot].flg = 0;
-                sparkle_slot = -1;
-                CallSystemSe(0, 2);
-                break;
-            }
-        }
+    /* Subtle glint every ~2 seconds while the lighter is still on the floor */
+    if (++glint_timer >= 120) {
+        glint_timer = 0;
+        POINT pt = { lx, ly + 2.0f, lz, 0, 0, 0 };
+        bhSetEffectEvt(24, &pt, 0, 0, 0);
     }
 }
 
@@ -729,7 +760,8 @@ void cheat_frame(void)
     item_trace(inv);
         if (sys->tk_flg && (sys->sp_flg & 0x2)) {
         scripted(inv);   /* in game */
-        extra_lighter_frame(inv, slots);
+    extra_lighter_frame();
+
     }
 
     unlock_switch();
