@@ -761,7 +761,16 @@ static void extra_lighter_frame(void)
 
     if (!(sys->tk_flg & 0x80) || !(sys->sp_flg & 0x2) || (sys->gm_flg & 0x9) || (sys->cb_flg & 0x1)) return;
 
-     /* Single-frame micro-spark pulse (#24): 90 frames (1.5s) off -> 1 frame on -> extinguish */
+        /* Spark glint reacts ONLY when the Lighter (55) is currently equipped in the player's hands */
+    int lighter_equipped = (plp && (plp->wpnr_no == 55 || plp->wpnl_no == 55));
+    if (!lighter_equipped) {
+        if (fire_slot >= 0 && (eff[fire_slot].flg & 1)) eff[fire_slot].flg = 0;
+        fire_slot = -1;
+        cycle_timer = 75;
+        return;
+    }
+
+    /* Short micro-spark pulse (#24) every 1.5s (90 frames) while lighter is held */
     cycle_timer++;
     if (cycle_timer == 90) {
         POINT pt = { lx, ly + 1.5f, lz, 0, 0, 0 };
@@ -772,7 +781,6 @@ static void extra_lighter_frame(void)
         cycle_timer = 0;
     }
 
-}
 
 void cheat_frame(void)
 
