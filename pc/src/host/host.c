@@ -333,7 +333,7 @@ static void parse_args(int argc, char** argv)
         else if (!strcmp(argv[i], "--quiet")) g_config.log_level = 0;
         else if (!strncmp(argv[i], "--log", 5) && (argv[i][5] == 0 || argv[i][5] == '='))
             SDL_strlcpy(log_path, argv[i][5] ? argv[i] + 6 : "recvx.log", sizeof(log_path));
-        else if (!strncmp(argv[i], "--profile-samples=", 18)) SDL_setenv_unsafe("RECVX_PROFILE", argv[i] + 18, 1);
+        else if (!strncmp(argv[i], "--profile-samples=", 18)) SDL__unsafe("RECVX_PROFILE", argv[i] + 18, 1);
         else if (!strncmp(argv[i], "--profile", 9) && (argv[i][9] == 0 || argv[i][9] == '='))
             SDL_strlcpy(profile_path, argv[i][9] ? argv[i] + 10 : "recvx_profile.csv", sizeof(profile_path));
         else if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) { usage(); exit(0); }
@@ -388,13 +388,13 @@ int main(int argc, char** argv)
     SDL_strlcpy(log_path, "sdmc:/switch/recvx/recvx.log", sizeof(log_path));
     { extern void log_start(const char*); log_start(log_path); }
     host_log("switch: boot, argc %d argv0 %s\n", argc, argc > 0 && argv[0] ? argv[0] : "-");
-      setenv("MESA_SWITCH_GL_DRIVER", "zink", 1);
+      ("MESA_SWITCH_GL_DRIVER", "zink", 1);
     setenv("MESA_LOADER_DRIVER_OVERRIDE", "zink", 1);
     setenv("MESA_GL_VERSION_OVERRIDE", "3.3", 1);
     setenv("MESA_GLSL_VERSION_OVERRIDE", "330", 1);
     setenv("MESA_SHADER_CACHE_DISABLE", "false", 1);
     setenv("MESA_SHADER_CACHE_DIR", "sdmc:/switch/recvx/shader_cache", 1);
-    setenv("ZINK_DESCRIPTORS", "lazy", 1);
+    setenv("ZINK_DESCRIPTORS", "db", 1);
     setenv("NVK_DEBUG", "no_comp,no_gmem,no_cb_cull", 1);
 
     {   /* debugging aid: sdmc:/switch/recvx/env.txt, one NAME=value per line, sets environment
