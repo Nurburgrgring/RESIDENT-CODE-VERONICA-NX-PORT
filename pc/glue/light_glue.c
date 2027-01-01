@@ -9,7 +9,7 @@
 #include "pc_rules.h"
 #include <stdlib.h>
 #include <string.h>
-#include <SDL3/SDL_timer.h>
+uint64_t SDL_GetTicks(void);
 int pc_light_falloff(void);
 int pc_light_soft(void);
 int pc_light_main(void);
