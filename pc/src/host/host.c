@@ -333,7 +333,7 @@ static void parse_args(int argc, char** argv)
         else if (!strcmp(argv[i], "--quiet")) g_config.log_level = 0;
         else if (!strncmp(argv[i], "--log", 5) && (argv[i][5] == 0 || argv[i][5] == '='))
             SDL_strlcpy(log_path, argv[i][5] ? argv[i] + 6 : "recvx.log", sizeof(log_path));
-        else if (!strncmp(argv[i], "--profile-samples=", 18)) SDL__unsafe("RECVX_PROFILE", argv[i] + 18, 1);
+        else if (!strncmp(argv[i], "--profile-samples=", 18)) setenv("RECVX_PROFILE", argv[i] + 18, 1);
         else if (!strncmp(argv[i], "--profile", 9) && (argv[i][9] == 0 || argv[i][9] == '='))
             SDL_strlcpy(profile_path, argv[i][9] ? argv[i] + 10 : "recvx_profile.csv", sizeof(profile_path));
         else if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) { usage(); exit(0); }
