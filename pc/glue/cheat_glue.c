@@ -689,6 +689,7 @@ int pc_extra_lighter_glint(float* x, float* y, float* z)
 /* Extra Lighter spawn at Stg 0 Room 9 (70.1, 0.0, 125.9): native crouch + Yes/No prompt + tiny 400ms flame glint */
 static void extra_lighter_frame(void)
 {
+    static int fire_slot = -1;
     static int last_room = -1;
     static int zone_idx = -1;
     static int cycle_timer = 0;
@@ -697,6 +698,7 @@ static void extra_lighter_frame(void)
     int rk = room_key();
 
     if (rk != last_room) {
+        fire_slot = -1;
         zone_idx = -1;
         cycle_timer = 75;
         extra_lighter_active = 0;
@@ -747,7 +749,9 @@ static void extra_lighter_frame(void)
 
     O_WRK* op = &P32(struct O_WRK *, sys->itwp)[63];
     if (taken || !(op->flg & 0x1)) {
-        op->flg = 0;
+        if (fire_slot >= 0 && (eff[fire_slot].flg & 1)) eff[fire_slot].flg = 0;
+        fire_slot = -1;
+       op->flg = 0;
         sys->metcp[zone_idx].flg = 0;
         sys->it_flg[250 >> 5] |= (0x80000000u >> (250 & 31));
         zone_idx = -1;
@@ -757,13 +761,17 @@ static void extra_lighter_frame(void)
 
     if (!(sys->tk_flg & 0x80) || !(sys->sp_flg & 0x2) || (sys->gm_flg & 0x9) || (sys->cb_flg & 0x1)) return;
 
-         /* Instant single-tick micro-spark pulse (#24) every 1.5s (90 frames) */
-    if (++cycle_timer >= 90) {
-        cycle_timer = 0;
+     /* Single-frame micro-spark pulse (#24): 90 frames (1.5s) off -> 1 frame on -> extinguish */
+    cycle_timer++;
+    if (cycle_timer == 90) {
         POINT pt = { lx, ly + 0.5f, lz, 0, 0, 0 };
-        int s = bhSetEffectEvt(24, &pt, 0, 0, 0);
-        if (s >= 0) eff[s].flg = 0;
+        fire_slot = bhSetEffectEvt(24, &pt, 0, 0, 0);
+    } else if (cycle_timer >= 91) {
+        if (fire_slot >= 0 && (eff[fire_slot].flg & 1)) eff[fire_slot].flg = 0;
+        fire_slot = -1;
+        cycle_timer = 0;
     }
+
 }
 
 void cheat_frame(void)
