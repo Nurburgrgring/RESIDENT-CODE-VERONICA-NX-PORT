@@ -184,6 +184,13 @@ uint32_t pc_light_set(int color_mode)
     return stream_light_set(s);
 }
 
+int pc_flash_light(float* out)
+{
+    if (!flash_made) flash_make();
+    memcpy(out, flash, sizeof(flash));
+    return flash[3] > 0.0f;
+}
+
 int pc_light_points(float* out, int max)
 {
     const CNK_LIGHT* l = P32(struct CNK_LIGHT *, pNaCnkCrntLighting->pLightTop);
