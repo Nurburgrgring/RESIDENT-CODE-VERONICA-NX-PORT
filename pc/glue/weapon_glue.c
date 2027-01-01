@@ -225,3 +225,14 @@ void wpn_pad(void)
         pending = 0;
     }
 }
+
+int pc_debug_coords(int* stg, int* room, float* x, float* y, float* z)
+{
+    if (!sys || !plp) return 0;
+    *stg = sys->stg_no;
+    *room = sys->rom_no;
+    *x = plp->px;
+    *y = plp->py;
+    *z = plp->pz;
+    return 1;
+}
