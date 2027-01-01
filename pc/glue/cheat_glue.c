@@ -675,66 +675,52 @@ static void item_trace(const unsigned int* inv)
 
 void CallSystemSe(int SlotNo, int SeNo);
 
-/* Extra Lighter spawn at Stg 0 Room 9 (70.1, 0.0, 125.9) with native crouch + Yes/No item prompt */
+/* Extra Lighter spawn at Stg 0 Room 9 (70.1, 0.0, 125.9) with native crouch + Yes/No prompt (no null model crash) */
 static void extra_lighter_frame(void)
 {
     static int last_room = -1;
-    static int itm_slot = -1;
+    static int zone_added = 0;
     static int glint_timer = 0;
     const int target_stg = 0, target_room = 9;
     const float lx = 70.1f, ly = 0.0f, lz = 125.9f;
     int rk = room_key();
 
     if (rk != last_room) {
-        itm_slot = -1;
+        zone_added = 0;
         glint_timer = 110;
         last_room = rk;
 
-        /* Register native item & examine box once when entering Stg 0 Room 9 */
+        /* Register ONLY the examine trigger zone (no empty O_WRK entry in sys->itwp that crashes model draw) */
         if (sys->stg_no == target_stg && sys->rom_no == target_room &&
-            !(sys->it_flg[250 >> 5] & (0x80000000u >> (250 & 31))) && rom->itm_n < 64) {
-            int idx = rom->itm_n++;
-            O_WRK* op = &P32(struct O_WRK *, sys->itwp)[idx];
-            memset((unsigned char*)op, sizeof(O_WRK), 0);
-            op->flg = 0x1;
-            op->id = 55;
-            op->flr_no = plp ? plp->flr_no : 0;
-            op->px = lx;
-            op->py = ly;
-            op->pz = lz;
-            op->sx = op->sxb = 1.0f;
-            op->sy = op->syb = 1.0f;
-            op->sz = op->szb = 1.0f;
-            op->mtx = S32((void*)op->mtxbuf);
-            op->clp_jno[0] = 0;
-            op->clp_jno[1] = -1;
-            op->idx_ct = idx;
-
+            !(sys->it_flg[250 >> 5] & (0x80000000u >> (250 & 31))) && sys->metc_n < 128) {
             ATR_WORK* exp = &sys->metcp[sys->metc_n++];
-            memset((unsigned char*)exp, sizeof(ATR_WORK), 0);
+            memset(exp, 0, sizeof(ATR_WORK));
             exp->flg = 0x1;
             exp->type = 4;          /* examine item/object */
-            exp->flr_no = op->flr_no;
-            exp->attr = 0x1;        /* 0x1 = crouch animation + native Yes/No prompt */
+            exp->flr_no = plp ? plp->flr_no : 0;
+            exp->attr = 0x1;        /* 0x1 = crouch animation + native Yes/No item prompt */
             exp->px = lx - 14.0f;
             exp->py = ly;
             exp->pz = lz - 14.0f;
             exp->w = 28.0f;
             exp->h = 20.0f;
             exp->d = 28.0f;
-            exp->prm0 = (unsigned char)idx;
-            itm_slot = idx;
+            exp->prm0 = 55;         /* item 55 = Lighter */
+            zone_added = 1;
         }
     }
 
-    if (sys->stg_no != target_stg || sys->rom_no != target_room || itm_slot < 0) return;
+    if (sys->stg_no != target_stg || sys->rom_no != target_room || !zone_added) return;
 
-    O_WRK* op = &P32(struct O_WRK *, sys->itwp)[itm_slot];
-    if (!(op->flg & 0x1)) {
-        /* Player chose "Yes" and picked up the lighter: save flag so it never respawns */
-        sys->it_flg[250 >> 5] |= (0x80000000u >> (250 & 31));
-        itm_slot = -1;
-        return;
+    /* Check if player already picked up item 55 into a regular slot (2..12) */
+    const unsigned int* iv = &sys->itm[(sys->ply_id & 3) * 16];
+    int slots = (sys->gm_flg & 0x8000000) ? 10 : 8;
+    for (int i = 2; i < 2 + slots; i++) {
+        if (((iv[i] >> 16) & 0xFF) == 55) {
+            sys->it_flg[250 >> 5] |= (0x80000000u >> (250 & 31));
+            zone_added = 0;
+            return;
+        }
     }
 
     if (!(sys->tk_flg & 0x80) || !(sys->sp_flg & 0x2) || (sys->gm_flg & 0x9) || (sys->cb_flg & 0x1)) return;
