@@ -765,13 +765,13 @@ static void extra_lighter_frame(void)
     cycle_timer++;
     if (cycle_timer == 90) {
         POINT pt = { lx, ly + 0.5f, lz, 0, 0, 0 };
-        fire_slot = bhSetEffectEvt(24, &pt, 0, 0, 0);
+        fire_slot = bhSetEffectEvt(1, &pt, 0, 0, 0);
         if (fire_slot >= 0) {
             eff[fire_slot].sx = 0.25f;
             eff[fire_slot].sy = 0.25f;
             eff[fire_slot].sz = 0.25f;
         }
-    } else if (cycle_timer >= 114) {
+    } else if (cycle_timer >= 105) {
         if (fire_slot >= 0 && (eff[fire_slot].flg & 1)) eff[fire_slot].flg = 0;
         fire_slot = -1;
         cycle_timer = 0;
