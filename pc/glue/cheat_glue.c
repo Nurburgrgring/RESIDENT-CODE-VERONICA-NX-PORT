@@ -775,12 +775,12 @@ static void extra_lighter_frame(void)
     if (cycle_timer == 90) {
         POINT pt = { lx, ly + 1.5f, lz, 0, 0, 0 };
         fire_slot = bhSetEffectEvt(24, &pt, 0, 0, 0);
-    } else if (cycle_timer >= 95) {
+        } else if (cycle_timer >= 95) {
         if (fire_slot >= 0 && (eff[fire_slot].flg & 1)) eff[fire_slot].flg = 0;
         fire_slot = -1;
         cycle_timer = 0;
     }
-
+}
 
 void cheat_frame(void)
 
