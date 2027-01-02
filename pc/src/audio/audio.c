@@ -23,23 +23,23 @@ typedef struct {
     int used;
     SDL_AudioStream* stream;
     FILE* f;
-    uint64_t base;               /* byte offset of the ADX file in the image */
+    uint64_t base;               // byte offset of the ADX file in the image
     uint32_t size;
-    /* header */
+    // header
     uint32_t channels, rate, total, data_ofs, frame_bytes;
     int loop;
     uint32_t loop_start_sample, loop_start_byte, loop_end_sample;
     int16_t coef1, coef2;
-    /* decoder state */
-    uint32_t pos_byte, decoded;  /* next frame offset (relative to file), samples decoded */
+    // decoder state
+    uint32_t pos_byte, decoded;  // next frame offset (relative to file), samples decoded
     int32_t hist1[8], hist2[8];
     int ended;
     int vol_cdb;
-    /* WAV cache state */
-    int is_cached_wav;           /* 1 if playing directly from a pre-cached .wav file */
-    FILE* cache_tmp_f;           /* temp .wav file written once during first playback */
+    // WAV cache state
+    int is_cached_wav;           // 1 if playing directly from a pre-cached .wav file
+    FILE* cache_tmp_f;           // temp .wav file written once during first playback
     uint32_t cache_bytes_written;
-    int cache_wrapped;           /* 1 once full track is captured */
+    int cache_wrapped;           // 1 once full track is captured
     char cache_tmp_path[512];
     char cache_final_path[512];
     char cache_loop_path[512];
@@ -81,7 +81,7 @@ static void write_wav_header(FILE* f, uint32_t rate, uint32_t data_bytes)
 {
     uint8_t hdr[44];
     uint32_t riff_size = 36 + data_bytes;
-    uint32_t byte_rate = rate * 4; /* 2 channels * 16-bit */
+    uint32_t byte_rate = rate * 4;
     memcpy(hdr + 0, "RIFF", 4);
     hdr[4] = (uint8_t)(riff_size); hdr[5] = (uint8_t)(riff_size >> 8);
     hdr[6] = (uint8_t)(riff_size >> 16); hdr[7] = (uint8_t)(riff_size >> 24);
@@ -137,14 +137,14 @@ void audio_init(void)
 {
     SDL_AudioSpec spec = { SDL_AUDIO_S16, 2, 48000 };
 
-    /* Use a larger hardware sample buffer (4096 frames ~85ms at 48kHz) via string hint
-       to prevent audio crackling and buffer underruns on Nintendo Switch handheld clocks. */
+    // Use a larger hardware sample buffer (4096 frames ~85ms at 48kHz) via string hint
+    // to prevent audio crackling and buffer underruns on Nintendo Switch handheld clocks.
     SDL_SetHint("SDL_AUDIO_DEVICE_SAMPLE_FRAMES", "4096");
 
     mkdir(WAV_CACHE_DIR, 0777);
     cache_dir_ready = 1;
 
-    lock = SDL_CreateMutex();   /* before the game thread starts */
+    lock = SDL_CreateMutex();
     dev = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
     if (!dev) host_log("audio: cannot open output device: %s (continuing silently)\n", SDL_GetError());
     snd_synth_init(dev);
@@ -200,7 +200,6 @@ void audio_movie_close(void)
     SDL_DestroyAudioStream(s);
 }
 
-/* main thread (F1, settings_poll) */
 void audio_apply_volumes(void)
 {
     SDL_LockMutex(lock);
@@ -210,7 +209,6 @@ void audio_apply_volumes(void)
     snd_synth_set_volume(g_config.sfx_volume / 100.0f);
 }
 
-/* read pre-cached stereo S16 PCM frames directly from .wav file on SD */
 static int read_cached_wav_frames(AdxVoice* v, int16_t* out, int max_samples)
 {
     if (v->loop && v->decoded >= v->loop_end_sample) {
@@ -232,8 +230,7 @@ static int read_cached_wav_frames(AdxVoice* v, int16_t* out, int max_samples)
     }
     return (int)got;
 }
-
-/* decode one frame per channel (32 samples) into out (interleaved s16) */
+// decode one frame per channel (32 samples) into out (interleaved s16)
 static int decode_frames(AdxVoice* v, int16_t* out)
 {
     uint8_t buf[8 * 18];
@@ -265,206 +262,221 @@ static int decode_frames(AdxVoice* v, int16_t* out)
             if (v->channels == 1) out[i * 2 + 1] = (int16_t)s;
         }
     }
-{   /* clip the last frame at the end of the file */
-int samples = 32;
-if (!v->loop && v->decoded + 32 > v->total) samples = (int)(v->total - v->decoded);
-if (v->loop && v->decoded + 32 > v->loop_end_sample) samples = (int)(v->loop_end_sample - v->decoded);
-v->decoded += (uint32_t)samples;
-if (v->cache_tmp_f && !v->cache_wrapped && samples > 0) {
-fwrite(out, 4, (size_t)samples, v->cache_tmp_f);
-v->cache_bytes_written += (uint32_t)(samples * 4);
+    {   // clip the last frame at the end of the file
+        int samples = 32;
+        if (!v->loop && v->decoded + 32 > v->total) samples = (int)(v->total - v->decoded);
+        if (v->loop && v->decoded + 32 > v->loop_end_sample) samples = (int)(v->loop_end_sample - v->decoded);
+        v->decoded += (uint32_t)samples;
+        if (v->cache_tmp_f && !v->cache_wrapped && samples > 0) {
+            fwrite(out, 4, (size_t)samples, v->cache_tmp_f);
+            v->cache_bytes_written += (uint32_t)(samples * 4);
+        }
+        if (mono_out) for (int i = 0; i < samples; i++) { int16_t m = (int16_t)((out[i * 2] + out[i * 2 + 1]) / 2); out[i * 2] = out[i * 2 + 1] = m; }
+        return samples;
+    }
 }
-if (mono_out) for (int i = 0; i < samples; i++) { int16_t m = (int16_t)((out[i * 2] + out[i * 2 + 1]) / 2); out[i * 2] = out[i * 2 + 1] = m; }
-return samples;
-}
-}
+
 static void SDLCALL feed(void* userdata, SDL_AudioStream* stream, int additional, int total)
 {
-AdxVoice* v = userdata;
-int16_t pcm[128 * 32 * 2];
-(void)total;
-while (additional > 0 && !v->ended) {
-int got = 0;
-if (v->is_cached_wav) {
-got = read_cached_wav_frames(v, pcm, 128 * 32);
-if (got <= 0) v->ended = 1;
-} else {
-while (got < 128 * 32 - 32) {
-int n = decode_frames(v, pcm + got * 2);
-if (n <= 0) {
-v->ended = 1;
-if (v->cache_tmp_f && !v->cache_wrapped) {
-v->cache_wrapped = 1;
-finalize_wav_cache(v, 1);
+    AdxVoice* v = userdata;
+    int16_t pcm[128 * 32 * 2];
+    (void)total;
+    while (additional > 0 && !v->ended) {
+        int got = 0;
+        if (v->is_cached_wav) {
+            got = read_cached_wav_frames(v, pcm, 128 * 32);
+            if (got <= 0) v->ended = 1;
+        } else {
+            while (got < 128 * 32 - 32) {
+                int n = decode_frames(v, pcm + got * 2);
+                if (n <= 0) {
+                    v->ended = 1;
+                    if (v->cache_tmp_f && !v->cache_wrapped) {
+                        v->cache_wrapped = 1;
+                        finalize_wav_cache(v, 1);
+                    }
+                    break;
+                }
+                got += n;
+            }
+        }
+        if (got) SDL_PutAudioStreamData(stream, pcm, got * 4);
+        additional -= got * 4;
+    }
+    if (v->ended) SDL_FlushAudioStream(stream);
 }
-break;
-}
-got += n;
-}
-}
-if (got) SDL_PutAudioStreamData(stream, pcm, got * 4);
-additional -= got * 4;
-}
-if (v->ended) SDL_FlushAudioStream(stream);
-}
+
 int audio_stream_start_adx(const char* path, uint64_t base, uint32_t size, int vol_cdb)
 {
-uint8_t hdr[SECTOR] = { 0 };
-AdxVoice* v = NULL;
-int id = -1;
-uint64_t h;
-for (int i = 0; i < MAX_VOICES; i++) if (!voices[i].used) { v = &voices[i]; id = i; break; }
-if (!v || !dev) { host_log("adx: no free voice or no device\n"); return -1; }
-memset(v, 0, sizeof(*v));
-h = hash_adx_key(path, base, size);
-snprintf(v->cache_final_path, sizeof(v->cache_final_path), "%s/%016llx.wav", WAV_CACHE_DIR, (unsigned long long)h);
-snprintf(v->cache_tmp_path,   sizeof(v->cache_tmp_path),   "%s/%016llx.wav.tmp", WAV_CACHE_DIR, (unsigned long long)h);
-snprintf(v->cache_loop_path,  sizeof(v->cache_loop_path),  "%s/%016llx.loop", WAV_CACHE_DIR, (unsigned long long)h);
-/* Fast path: check if a full WAV cache already exists on SD card /
-FILE wf = fopen(v->cache_final_path, "rb");
-if (wf) {
-uint8_t whdr[44];
-if (fread(whdr, 1, 44, wf) == 44 && memcmp(whdr, "RIFF", 4) == 0 && memcmp(whdr + 8, "WAVE", 4) == 0) {
-uint32_t data_bytes = le32(whdr + 40);
-v->rate = le32(whdr + 24);
-v->channels = 2;
-v->total = data_bytes / 4;
-v->is_cached_wav = 1;
-v->f = wf;
-setvbuf(v->f, NULL, _IOFBF, ADX_READ_BUF_SIZE);
-FILE* lf = fopen(v->cache_loop_path, "rb");
-if (lf) {
-uint32_t meta[4];
-if (fread(meta, sizeof(uint32_t), 4, lf) == 4) {
-v->loop = (int)meta[0];
-v->loop_start_sample = meta[1];
-v->loop_end_sample = meta[2];
-if (meta[3] > 0) v->total = meta[3];
+    uint8_t hdr[SECTOR] = { 0 };
+    AdxVoice* v = NULL;
+    int id = -1;
+    uint64_t h;
+    for (int i = 0; i < MAX_VOICES; i++) if (!voices[i].used) { v = &voices[i]; id = i; break; }
+    if (!v || !dev) { host_log("adx: no free voice or no device\n"); return -1; }
+    memset(v, 0, sizeof(*v));
+
+    h = hash_adx_key(path, base, size);
+    snprintf(v->cache_final_path, sizeof(v->cache_final_path), "%s/%016llx.wav", WAV_CACHE_DIR, (unsigned long long)h);
+    snprintf(v->cache_tmp_path,   sizeof(v->cache_tmp_path),   "%s/%016llx.wav.tmp", WAV_CACHE_DIR, (unsigned long long)h);
+    snprintf(v->cache_loop_path,  sizeof(v->cache_loop_path),  "%s/%016llx.loop", WAV_CACHE_DIR, (unsigned long long)h);
+
+    // Fast path: check if a full WAV cache already exists on SD card
+    FILE* wf = fopen(v->cache_final_path, "rb");
+    if (wf) {
+        uint8_t whdr[44];
+        if (fread(whdr, 1, 44, wf) == 44 && memcmp(whdr, "RIFF", 4) == 0 && memcmp(whdr + 8, "WAVE", 4) == 0) {
+            uint32_t data_bytes = le32(whdr + 40);
+            v->rate = le32(whdr + 24);
+            v->channels = 2;
+            v->total = data_bytes / 4;
+            v->is_cached_wav = 1;
+            v->f = wf;
+            setvbuf(v->f, NULL, _IOFBF, ADX_READ_BUF_SIZE);
+
+            FILE* lf = fopen(v->cache_loop_path, "rb");
+            if (lf) {
+                uint32_t meta[4];
+                if (fread(meta, sizeof(uint32_t), 4, lf) == 4) {
+                    v->loop = (int)meta[0];
+                    v->loop_start_sample = meta[1];
+                    v->loop_end_sample = meta[2];
+                    if (meta[3] > 0) v->total = meta[3];
+                }
+                fclose(lf);
+            }
+
+            SDL_AudioSpec src = { SDL_AUDIO_S16, 2, (int)v->rate };
+            SDL_AudioSpec dst = { SDL_AUDIO_S16, 2, 48000 };
+            v->stream = SDL_CreateAudioStream(&src, &dst);
+            if (v->stream) {
+                host_log("adx-cache: hit %s (rate=%u, loop=%d)\n", v->cache_final_path, v->rate, v->loop);
+                v->vol_cdb = vol_cdb;
+                SDL_SetAudioStreamGetCallback(v->stream, feed, v);
+                SDL_LockMutex(lock);
+                SDL_SetAudioStreamGain(v->stream, gain_of(vol_cdb));
+                v->used = 1;
+                SDL_UnlockMutex(lock);
+                SDL_BindAudioStream(dev, v->stream);
+                return id;
+            }
+        }
+        fclose(wf);
+        v->f = NULL;
+        v->is_cached_wav = 0;
+    }
+
+    // Cache miss: open source ADX from ISO and record full PCM WAV once
+    host_log("adx: start %s @%llu (%u bytes)\n", path, (unsigned long long)base, size);
+    v->f = pc_fopen(path, "rb");
+    if (!v->f) { host_log("adx: cannot open %s\n", path); return -1; }
+    setvbuf(v->f, NULL, _IOFBF, ADX_READ_BUF_SIZE);
+
+    v->base = base; v->size = size;
+    if (fseeko(v->f, (off_t)v->base, SEEK_SET) != 0 || fread(hdr, 1, SECTOR, v->f) < 0x34 || hdr[0] != 0x80) { host_log("adx: bad header in %s\n", path); fclose(v->f); return -1; }
+    v->data_ofs = be16(hdr + 2) + 4;
+    v->frame_bytes = hdr[5] ? hdr[5] : 18;
+    v->channels = hdr[7] ? hdr[7] : 1;
+    v->rate = be32(hdr + 8);
+    v->total = be32(hdr + 12);
+    {
+        double cutoff = be16(hdr + 16), a, b, c;
+        a = M_SQRT2 - cos(2.0 * M_PI * cutoff / v->rate);
+        b = M_SQRT2 - 1.0;
+        c = (a - sqrt((a + b) * (a - b))) / b;
+        v->coef1 = (int16_t)(c * 8192.0);
+        v->coef2 = (int16_t)(c * c * -4096.0);
+    }
+    if (hdr[0x12] == 3 && be32(hdr + 0x18)) {
+        v->loop = 1; v->loop_start_sample = be32(hdr + 0x1C); v->loop_start_byte = be32(hdr + 0x20); v->loop_end_sample = be32(hdr + 0x24);
+    } else if (hdr[0x12] == 4 && be32(hdr + 0x24)) {
+        v->loop = 1; v->loop_start_sample = be32(hdr + 0x28); v->loop_start_byte = be32(hdr + 0x2C); v->loop_end_sample = be32(hdr + 0x30);
+    }
+    if (v->channels > 2 || v->frame_bytes != 18) {
+        host_log("adx: %u channels of %u-byte frames not supported\n", v->channels, v->frame_bytes);
+        fclose(v->f);
+        return -1;
+    }
+    v->pos_byte = v->data_ofs;
+    if (fseeko(v->f, (off_t)(v->base + v->pos_byte), SEEK_SET) != 0) {
+        fclose(v->f);
+        return -1;
+    }
+
+    if (cache_dir_ready) {
+        v->cache_tmp_f = fopen(v->cache_tmp_path, "wb");
+        if (v->cache_tmp_f) {
+            setvbuf(v->cache_tmp_f, NULL, _IOFBF, ADX_READ_BUF_SIZE);
+            write_wav_header(v->cache_tmp_f, v->rate, 0);
+        }
+    }
+
+    {
+        SDL_AudioSpec src = { SDL_AUDIO_S16, 2, (int)v->rate };
+        SDL_AudioSpec dst = { SDL_AUDIO_S16, 2, 48000 };
+        v->stream = SDL_CreateAudioStream(&src, &dst);
+    }
+    if (!v->stream) {
+        host_log("adx: no stream: %s\n", SDL_GetError());
+        finalize_wav_cache(v, 0);
+        fclose(v->f);
+        return -1;
+    }
+    v->vol_cdb = vol_cdb;
+    SDL_SetAudioStreamGetCallback(v->stream, feed, v);
+    SDL_LockMutex(lock);
+    SDL_SetAudioStreamGain(v->stream, gain_of(vol_cdb));
+    v->used = 1;
+    SDL_UnlockMutex(lock);
+    SDL_BindAudioStream(dev, v->stream);
+    return id;
 }
-fclose(lf);
-}
-SDL_AudioSpec src = { SDL_AUDIO_S16, 2, (int)v->rate };
-SDL_AudioSpec dst = { SDL_AUDIO_S16, 2, 48000 };
-v->stream = SDL_CreateAudioStream(&src, &dst);
-if (v->stream) {
-host_log("adx-cache: hit %s (rate=%u, loop=%d)\n", v->cache_final_path, v->rate, v->loop);
-v->vol_cdb = vol_cdb;
-SDL_SetAudioStreamGetCallback(v->stream, feed, v);
-SDL_LockMutex(lock);
-SDL_SetAudioStreamGain(v->stream, gain_of(vol_cdb));
-v->used = 1;
-SDL_UnlockMutex(lock);
-SDL_BindAudioStream(dev, v->stream);
-return id;
-}
-}
-fclose(wf);
-v->f = NULL;
-v->is_cached_wav = 0;
-}
-/* Cache miss: open source ADX from ISO and record full PCM WAV once */
-host_log("adx: start %s @%llu (%u bytes)\n", path, (unsigned long long)base, size);
-v->f = pc_fopen(path, "rb");
-if (!v->f) { host_log("adx: cannot open %s\n", path); return -1; }
-setvbuf(v->f, NULL, _IOFBF, ADX_READ_BUF_SIZE);
-v->base = base; v->size = size;
-if (fseeko(v->f, (off_t)v->base, SEEK_SET) != 0 || fread(hdr, 1, SECTOR, v->f) < 0x34 || hdr[0] != 0x80) { host_log("adx: bad header in %s\n", path); fclose(v->f); return -1; }
-v->data_ofs = be16(hdr + 2) + 4;
-v->frame_bytes = hdr[5] ? hdr[5] : 18;
-v->channels = hdr[7] ? hdr[7] : 1;
-v->rate = be32(hdr + 8);
-v->total = be32(hdr + 12);
-{
-double cutoff = be16(hdr + 16), a, b, c;
-a = M_SQRT2 - cos(2.0 * M_PI * cutoff / v->rate);
-b = M_SQRT2 - 1.0;
-c = (a - sqrt((a + b) * (a - b))) / b;
-v->coef1 = (int16_t)(c * 8192.0);
-v->coef2 = (int16_t)(c * c * -4096.0);
-}
-if (hdr[0x12] == 3 && be32(hdr + 0x18)) {
-v->loop = 1; v->loop_start_sample = be32(hdr + 0x1C); v->loop_start_byte = be32(hdr + 0x20); v->loop_end_sample = be32(hdr + 0x24);
-} else if (hdr[0x12] == 4 && be32(hdr + 0x24)) {
-v->loop = 1; v->loop_start_sample = be32(hdr + 0x28); v->loop_start_byte = be32(hdr + 0x2C); v->loop_end_sample = be32(hdr + 0x30);
-}
-if (v->channels > 2 || v->frame_bytes != 18) {   /* decode_frames: 2 channels of 18-byte frames */
-host_log("adx: %u channels of %u-byte frames not supported\n", v->channels, v->frame_bytes);
-fclose(v->f);
-return -1;
-}
-v->pos_byte = v->data_ofs;
-if (fseeko(v->f, (off_t)(v->base + v->pos_byte), SEEK_SET) != 0) {
-fclose(v->f);
-return -1;
-}
-if (cache_dir_ready) {
-v->cache_tmp_f = fopen(v->cache_tmp_path, "wb");
-if (v->cache_tmp_f) {
-setvbuf(v->cache_tmp_f, NULL, _IOFBF, ADX_READ_BUF_SIZE);
-write_wav_header(v->cache_tmp_f, v->rate, 0);
-}
-}
-{
-SDL_AudioSpec src = { SDL_AUDIO_S16, 2, (int)v->rate };
-SDL_AudioSpec dst = { SDL_AUDIO_S16, 2, 48000 };
-v->stream = SDL_CreateAudioStream(&src, &dst);
-}
-if (!v->stream) {
-host_log("adx: no stream: %s\n", SDL_GetError());
-finalize_wav_cache(v, 0);
-fclose(v->f);
-return -1;
-}
-v->vol_cdb = vol_cdb;
-SDL_SetAudioStreamGetCallback(v->stream, feed, v);
-SDL_LockMutex(lock);
-SDL_SetAudioStreamGain(v->stream, gain_of(vol_cdb));
-v->used = 1;
-SDL_UnlockMutex(lock);
-SDL_BindAudioStream(dev, v->stream);
-return id;
-}
+
 void audio_stream_stop(int id)
 {
-AdxVoice* v = &voices[id];
-if (id < 0 || id >= MAX_VOICES || !v->used) return;
-SDL_LockMutex(lock);
-v->used = 0;   /* unpublished: the main thread no longer touches it */
-SDL_UnlockMutex(lock);
-SDL_UnbindAudioStream(v->stream);
-SDL_DestroyAudioStream(v->stream);
-finalize_wav_cache(v, 0);
-fclose(v->f);
+    AdxVoice* v = &voices[id];
+    if (id < 0 || id >= MAX_VOICES || !v->used) return;
+    SDL_LockMutex(lock);
+    v->used = 0;
+    SDL_UnlockMutex(lock);
+    SDL_UnbindAudioStream(v->stream);
+    SDL_DestroyAudioStream(v->stream);
+    finalize_wav_cache(v, 0);
+    fclose(v->f);
 }
-void audio_stream_pause(int id, int paused) { (void)id; (void)paused; /* ADXT_Pause is empty on the retail build */ }
+
+void audio_stream_pause(int id, int paused) { (void)id; (void)paused; }
+
 void audio_stream_volume(int id, int vol_cdb)
 {
-if (id < 0 || id >= MAX_VOICES || !voices[id].used) return;
-SDL_LockMutex(lock);
-voices[id].vol_cdb = vol_cdb;
-SDL_SetAudioStreamGain(voices[id].stream, gain_of(vol_cdb));
-SDL_UnlockMutex(lock);
+    if (id < 0 || id >= MAX_VOICES || !voices[id].used) return;
+    SDL_LockMutex(lock);
+    voices[id].vol_cdb = vol_cdb;
+    SDL_SetAudioStreamGain(voices[id].stream, gain_of(vol_cdb));
+    SDL_UnlockMutex(lock);
 }
-/* samples actually played = decoded - still queued (converted back to the source rate) /
+
+// samples actually played = decoded - still queued (converted back to the source rate)
 uint64_t audio_stream_position(int id)
 {
-AdxVoice v = &voices[id];
-int queued;
-uint64_t pos;
-if (id < 0 || id >= MAX_VOICES || !v->used) return 0;
-SDL_LockAudioStream(v->stream);
-queued = SDL_GetAudioStreamQueued(v->stream) / 4;
-pos = v->decoded > (uint32_t)queued ? v->decoded - (uint32_t)queued : 0;
-SDL_UnlockAudioStream(v->stream);
-return pos;
+    AdxVoice* v = &voices[id];
+    int queued;
+    uint64_t pos;
+    if (id < 0 || id >= MAX_VOICES || !v->used) return 0;
+    SDL_LockAudioStream(v->stream);
+    queued = SDL_GetAudioStreamQueued(v->stream) / 4;
+    pos = v->decoded > (uint32_t)queued ? v->decoded - (uint32_t)queued : 0;
+    SDL_UnlockAudioStream(v->stream);
+    return pos;
 }
+
 int audio_stream_finished(int id)
 {
-AdxVoice* v = &voices[id];
-int done;
-if (id < 0 || id >= MAX_VOICES || !v->used) return 1;
-SDL_LockAudioStream(v->stream);
-done = v->ended && SDL_GetAudioStreamAvailable(v->stream) == 0;
-SDL_UnlockAudioStream(v->stream);
-return done;
+    AdxVoice* v = &voices[id];
+    int done;
+    if (id < 0 || id >= MAX_VOICES || !v->used) return 1;
+    SDL_LockAudioStream(v->stream);
+    done = v->ended && SDL_GetAudioStreamAvailable(v->stream) == 0;
+    SDL_UnlockAudioStream(v->stream);
+    return done;
 }
