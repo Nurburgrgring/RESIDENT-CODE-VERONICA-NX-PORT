@@ -52,9 +52,9 @@ void audio_init(void)
 {
     SDL_AudioSpec spec = { SDL_AUDIO_S16, 2, 48000 };
 
-    // Use a larger hardware sample buffer (4096 frames ~85ms at 48kHz) to prevent
-    // audio crackling and buffer underruns on Nintendo Switch handheld clocks.
-    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "4096");
+    // Use a larger hardware sample buffer (4096 frames ~85ms at 48kHz) via string hint
+    // to prevent audio crackling and buffer underruns on Nintendo Switch handheld clocks.
+    SDL_SetHint("SDL_AUDIO_DEVICE_SAMPLE_FRAMES", "4096");
 
     lock = SDL_CreateMutex();   /* before the game thread starts */
     dev = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
