@@ -85,22 +85,13 @@ static uint64_t page_hash[512];
 static uint8_t page_dirty[512];
 static int page_hash_init;
 
-// Fast page hashing: uses hardware ARM64 CRC32 on Nintendo Switch when enabled,
-// or a 4-way unrolled loop to cut CPU cycle overhead by ~4x-8x on dirty VRAM pages.
+// Fast 4-way unrolled page hashing to cut CPU cycle overhead by ~4x on dirty VRAM pages
 static uint64_t page_hash_get(uint32_t p)
 {
     if (!page_hash_init) { memset(page_dirty, 1, sizeof(page_dirty)); page_hash_init = 1; }
     if (page_dirty[p]) {
         const uint64_t* w = (const uint64_t*)(gs_mem + (size_t)p * 8192);
         uint64_t h = 0x9E3779B97F4A7C15ull ^ p;
-#if defined(__aarch64__) && defined(__ARM_FEATURE_CRC32)
-        for (int i = 0; i < 1024; i += 4) {
-            h = __builtin_arm_crc32d((uint32_t)h, w[i]) | ((uint64_t)__builtin_arm_crc32d((uint32_t)(h >> 32), w[i + 1]) << 32);
-            h ^= __builtin_arm_crc32d((uint32_t)h, w[i + 2]);
-            h = (h << 13) | (h >> 51);
-            h ^= __builtin_arm_crc32d((uint32_t)(h >> 32), w[i + 3]);
-        }
-#else
         for (int i = 0; i < 1024; i += 4) {
             uint64_t v0 = w[i] ^ w[i + 1];
             uint64_t v1 = w[i + 2] ^ w[i + 3];
@@ -108,13 +99,11 @@ static uint64_t page_hash_get(uint32_t p)
             h *= 0x100000001B3ull;
             h ^= h >> 29;
         }
-#endif
         page_hash[p] = h;
         page_dirty[p] = 0;
     }
     return page_hash[p];
 }
-
 
 /* ---------------- batching ---------------- */
 #define GROW_TO(ptr, need, cap) do { if ((need) > (cap)) { (cap) = (need) * 2 + 1024; (ptr) = realloc((ptr), (cap) * sizeof(*(ptr))); \
