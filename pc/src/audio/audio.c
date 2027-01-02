@@ -261,26 +261,27 @@ voices[id].vol_cdb = vol_cdb;
 SDL_SetAudioStreamGain(voices[id].stream, gain_of(vol_cdb));
 SDL_UnlockMutex(lock);
 }
-/* samples actually played = decoded - still queued (converted back to the source rate) /
+/* samples actually played = decoded - still queued (converted back to the source rate) */
 uint64_t audio_stream_position(int id)
 {
-AdxVoice v = &voices[id];
-int queued;
-uint64_t pos;
-if (id < 0 || id >= MAX_VOICES || !v->used) return 0;
-SDL_LockAudioStream(v->stream);
-queued = SDL_GetAudioStreamQueued(v->stream) / 4;
-pos = v->decoded > (uint32_t)queued ? v->decoded - (uint32_t)queued : 0;
-SDL_UnlockAudioStream(v->stream);
-return pos;
+    AdxVoice* v = &voices[id];
+    int queued;
+    uint64_t pos;
+    if (id < 0 || id >= MAX_VOICES || !v->used) return 0;
+    SDL_LockAudioStream(v->stream);
+    queued = SDL_GetAudioStreamQueued(v->stream) / 4;
+    pos = v->decoded > (uint32_t)queued ? v->decoded - (uint32_t)queued : 0;
+    SDL_UnlockAudioStream(v->stream);
+    return pos;
 }
+
 int audio_stream_finished(int id)
 {
-AdxVoice* v = &voices[id];
-int done;
-if (id < 0 || id >= MAX_VOICES || !v->used) return 1;
-SDL_LockAudioStream(v->stream);
-done = v->ended && SDL_GetAudioStreamAvailable(v->stream) == 0;
-SDL_UnlockAudioStream(v->stream);
-return done;
+    AdxVoice* v = &voices[id];
+    int done;
+    if (id < 0 || id >= MAX_VOICES || !v->used) return 1;
+    SDL_LockAudioStream(v->stream);
+    done = v->ended && SDL_GetAudioStreamAvailable(v->stream) == 0;
+    SDL_UnlockAudioStream(v->stream);
+    return done;
 }
