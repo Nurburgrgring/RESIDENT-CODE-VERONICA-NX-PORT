@@ -69,6 +69,8 @@ typedef struct {
     int32_t h1, h2;
     uint32_t frac;                    /* 12-bit pitch accumulator */
     double base_pitch;                /* rate/48k * note ratio, before bend */
+    uint16_t last_bend;               /* cached MIDI pitch bend value */
+    uint32_t cached_step;             /* cached 12-bit phase step */
     int bend_lo, bend_hi;             /* 1/128 semitone */
     float vol;                        /* prog*split*sample volume */
     int dry, wet, core;               /* sampleSpuAttr: direct / effect send, SPU2 core */
@@ -202,6 +204,7 @@ static void key_on(const SndBlob* hd, const SndBlob* bd, MidiCh* m, int note, in
                              + ((int8_t)rd8(hd, prog + 9) + (int8_t)rd8(hd, split + 19) + (int8_t)rd8(hd, smp + 12)) / 128.0;
                 v->base_pitch = rd16(hd, vag + 4) / (double)OUT_RATE * pow(2.0, semis / 12.0);
             }
+            v->last_bend = 0xFFFF;
             v->bend_lo = rd16(hd, split + 6); v->bend_hi = rd16(hd, split + 8);
             v->vol = rd8(hd, prog + 6) / 128.0f * rd8(hd, split + 16) / 128.0f * rd8(hd, smp + 16) / 128.0f * vel / 127.0f;
             v->pan = (int8_t)rd8(hd, prog + 7) - 64 + (int8_t)rd8(hd, split + 17) - 64 + (int8_t)rd8(hd, smp + 13) - 64;
@@ -298,6 +301,7 @@ static void reverb_step(Reverb* r)
 /* ponytail: half-rate by pair averaging / sample hold; SPU2 uses FIR resampling filters */
 static void reverb_run(Reverb* r, const float* in, float* out, int n)
 {
+    if (r->depth == 0.0f) return;
     for (int k = 0; k < n; k++) {
         r->in[0] += in[k * 2] * 0.5f; r->in[1] += in[k * 2 + 1] * 0.5f;
         if (++r->phase == 2) { reverb_step(r); r->phase = 0; r->in[0] = r->in[1] = 0; }
@@ -330,12 +334,14 @@ static void render(float* acc, float* fx0, float* fx1, int n)
         if (!v->on) continue;
         m = v->chan;
         fx = v->core ? fx1 : fx0;
-        {
+                 if (m->bend != v->last_bend) {
             int b = m->bend - 0x2000;
             double semis = (b >= 0 ? b * v->bend_hi : b * v->bend_lo) / (8192.0 * 128.0);
-            double p = v->base_pitch * pow(2.0, semis / 12.0) * 4096.0;
-            step = p > 0x3FFF ? 0x3FFF : (uint32_t)p;
+            double p = (semis == 0.0) ? (v->base_pitch * 4096.0) : (v->base_pitch * pow(2.0, semis / 12.0) * 4096.0);
+            v->cached_step = p > 0x3FFF ? 0x3FFF : (uint32_t)p;
+            v->last_bend = m->bend;
         }
+        step = v->cached_step;
         pan = mono ? 64 : m->pan + v->pan;
         if (pan < 0) pan = 0; else if (pan > 127) pan = 127;
         g = master * user_volume * v->vol * m->vol / 127.0f;
@@ -392,15 +398,15 @@ void snd_synth_post(const uint8_t* c, int len)
 
 static void SDLCALL mix(void* ud, SDL_AudioStream* s, int additional, int total)
 {
-    float acc[512 * 2], fx[2][512 * 2];
-    int16_t out[512 * 2];
+    float acc[2048 * 2], fx[2][2048 * 2];
+    int16_t out[2048 * 2];
     int frames = additional / 4 > 0 ? additional / 4 : 1;
     uint64_t now = SDL_GetTicksNS(), from = now - (uint64_t)frames * 1000000000u / OUT_RATE;
     (void)ud; (void)total;
     if (mix_prev_ns && mix_prev_ns < now && now - mix_prev_ns < 1000000000u) from = mix_prev_ns;
     mix_prev_ns = now;
     for (int done = 0; done < frames; ) {
-        int n = frames - done < 512 ? frames - done : 512;
+        int n = frames - done < 2048 ? frames - done : 2048;
         memset(acc, 0, sizeof(float) * n * 2);
         memset(fx, 0, sizeof(fx));
         SDL_LockMutex(lock);
